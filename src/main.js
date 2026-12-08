@@ -8318,3 +8318,29 @@ window.showSequencePrompt = function(message, onConfirm) {
         onConfirm(null);
     };
 };
+
+// Secret 10-click trigger on © MrAEK (resets if gap > 3 seconds) to toggle License Key button
+(function initMrAekSecretTrigger() {
+    const triggerEl = document.getElementById('mraek-secret-trigger');
+    const licenseBtn = document.getElementById('btn-open-license');
+    if (!triggerEl || !licenseBtn) return;
+
+    let clickCount = 0;
+    let lastClickTime = 0;
+
+    triggerEl.addEventListener('click', () => {
+        const now = Date.now();
+        if (now - lastClickTime > 3000) {
+            clickCount = 1;
+        } else {
+            clickCount++;
+        }
+        lastClickTime = now;
+
+        if (clickCount >= 10) {
+            clickCount = 0;
+            const isHidden = licenseBtn.style.display === 'none' || getComputedStyle(licenseBtn).display === 'none';
+            licenseBtn.style.display = isHidden ? 'flex' : 'none';
+        }
+    });
+})();
