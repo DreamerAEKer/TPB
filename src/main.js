@@ -8511,3 +8511,132 @@ const exportManifestExcelBtn = document.getElementById('export-manifest-excel-bt
 if (exportManifestExcelBtn) {
     exportManifestExcelBtn.onclick = exportCurrentManifestToExcel;
 }
+
+// --- 🔔 AUTO-BACKUP REMINDER & 🔗 MAGIC SETUP LINK FOR CORPORATE CLIENTS (v8.4.0) ---
+(function initBackupReminderAndMagicSetup() {
+    const REMINDER_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+    const SNOOZE_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+    const banner = document.getElementById('backup-reminder-banner');
+    const bannerText = document.getElementById('backup-reminder-text');
+    const nowBtn = document.getElementById('backup-reminder-now-btn');
+    const laterBtn = document.getElementById('backup-reminder-later-btn');
+    const exportDataBtn = document.getElementById('export-data-btn');
+    const copySetupLinkBtn = document.getElementById('copy-setup-link-btn');
+    const lastBackupInfo = document.getElementById('last-backup-info');
+
+    function updateLastBackupText() {
+        if (!lastBackupInfo) return;
+        if (settings && settings.lastBackupAt) {
+            const dStr = new Date(settings.lastBackupAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+            lastBackupInfo.textContent = `✅ สำรองข้อมูลล่าสุดเมื่อ: ${dStr}`;
+        } else {
+            lastBackupInfo.textContent = `ℹ️ ยังไม่เคยสำรองข้อมูลบนเครื่องนี้`;
+        }
+    }
+
+    // Track backup timestamp whenever user exports JSON backup
+    if (exportDataBtn) {
+        exportDataBtn.addEventListener('click', async () => {
+            settings.lastBackupAt = Date.now();
+            await saveToDB('settings', settings);
+            if (banner) banner.style.display = 'none';
+            updateLastBackupText();
+        });
+    }
+
+    if (nowBtn && exportDataBtn) {
+        nowBtn.onclick = () => exportDataBtn.click();
+    }
+
+    if (laterBtn) {
+        laterBtn.onclick = async () => {
+            settings.backupSnoozeUntil = Date.now() + SNOOZE_MS;
+            await saveToDB('settings', settings);
+            if (banner) banner.style.display = 'none';
+        };
+    }
+
+    // Copy Magic Setup Link (Zero-attachment Email/LINE friendly config link)
+    if (copySetupLinkBtn) {
+        copySetupLinkBtn.onclick = async () => {
+            const configKeys = [
+                'company', 'address', 'phone', 'postOffice', 'paymentType',
+                'cashThp', 'cashMemberName', 'creditLicense', 'creditThp', 'creditMemberName',
+                'meterLicense', 'meterNumber', 'fuelSurcharge', 'showSignatureNames',
+                'responsibleName', 'senderName', 'homeZip', 'excludeIslandEMS',
+                'excludeIslandEco', 'showCarryForward', 'carryForwardInitial', 'hideWeightServices'
+            ];
+            const payload = {};
+            configKeys.forEach(k => {
+                if (settings[k] !== undefined && settings[k] !== '') payload[k] = settings[k];
+            });
+            try {
+                const jsonStr = JSON.stringify(payload);
+                const bytes = new TextEncoder().encode(jsonStr);
+                let bin = '';
+                bytes.forEach(b => { bin += String.fromCharCode(b); });
+                const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                const baseUrl = window.location.origin + window.location.pathname;
+                const magicUrl = `${baseUrl}?setup=${b64}`;
+
+                await navigator.clipboard.writeText(magicUrl);
+                alert(`🔗 คัดลอกลิงก์ตั้งค่าฟอร์มของ "${settings.company || 'บริษัทนี้'}" เรียบร้อยแล้ว!\n\nสามารถส่งลิงก์นี้ทาง Email หรือ LINE ให้ลูกค้าคลิกเปิดได้เลยโดยไม่ต้องแนบไฟล์ครับ`);
+            } catch (err) {
+                console.error(err);
+                alert('❌ ไม่สามารถคัดลอกลิงก์ได้ กรุณาลองใหม่อีกครั้งครับ');
+            }
+        };
+    }
+
+    // Check Magic Setup URL & Backup Reminder after app finishes initializing
+    setTimeout(async () => {
+        try {
+            updateLastBackupText();
+
+            // 1. Handle ?setup=... Magic Setup Link
+            const params = new URLSearchParams(window.location.search);
+            const setupParam = params.get('setup');
+            if (setupParam) {
+                const b64 = setupParam.replace(/-/g, '+').replace(/_/g, '/');
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const decoded = JSON.parse(new TextDecoder().decode(bytes));
+                const compLabel = decoded.company || 'บริษัทที่กำหนด';
+                if (confirm(`🔗 ตรวจพบลิงก์ตั้งค่าฟอร์มสำหรับ "${compLabel}"\n\nต้องการนำเข้าการตั้งค่าหัวกระดาษและรูปแบบใบนำส่งนี้ใช่หรือไม่?`)) {
+                    Object.assign(settings, decoded);
+                    await saveToDB('settings', settings);
+                    if (typeof populateSettingsUI === 'function') populateSettingsUI();
+                    if (typeof updateMeterStatus === 'function') updateMeterStatus();
+                    alert(`✅ ตั้งค่าฟอร์มสำหรับ "${compLabel}" เรียบร้อยพร้อมใช้งานแล้วครับ!`);
+                }
+                // Clean URL so refreshing doesn't re-prompt
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+
+            // 2. Check Auto-Backup Reminder
+            if (!banner) return;
+            const now = Date.now();
+            if (settings.backupSnoozeUntil && now < settings.backupSnoozeUntil) return;
+
+            const archives = await loadAllArchives();
+            const activeArchives = (archives || []).filter(a => !a.isBackup);
+            if (activeArchives.length === 0) return;
+
+            const lastBk = settings.lastBackupAt || 0;
+            const daysSince = lastBk ? Math.floor((now - lastBk) / 86400000) : null;
+
+            if (!lastBk || (now - lastBk) >= REMINDER_INTERVAL_MS) {
+                if (bannerText) {
+                    bannerText.innerHTML = lastBk
+                        ? `<b>แจ้งเตือนสำรองข้อมูล:</b> คุณไม่ได้สำรองข้อมูลมาแล้ว <b>${daysSince} วัน</b> (มีประวัติ ${activeArchives.length} รายการ) แนะนำให้กดสำรองเก็บไว้ใน Google Drive / OneDrive ของบริษัท`
+                        : `<b>แจ้งเตือนสำรองข้อมูล:</b> คุณมีประวัติใบนำส่งในเครื่อง <b>${activeArchives.length} รายการ</b> และยังไม่เคยสำรองข้อมูล แนะนำให้กดสำรองเก็บไว้เพื่อป้องกันข้อมูลสูญหาย`;
+                }
+                banner.style.display = 'flex';
+            }
+        } catch (err) {
+            console.warn('Backup reminder / Magic setup check skipped:', err);
+        }
+    }, 1500);
+})();
