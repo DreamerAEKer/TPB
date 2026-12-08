@@ -25,9 +25,26 @@ function parseTracking(t) {
     return { prefix: clean, num: 0, full: clean };
 }
 
-// --- DB LOGIC (IndexedDB) ---
-const DB_NAME = 'ThaiPostManifestDB';
+// --- DB LOGIC (IndexedDB — Isolated per ?org= workspace, 100% Local / Zero-PDPA) ---
+const _orgParam = new URLSearchParams(window.location.search).get('org');
+const CURRENT_ORG_ID = _orgParam ? _orgParam.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+const DB_NAME = CURRENT_ORG_ID ? `ThaiPostManifestDB_${CURRENT_ORG_ID}` : 'ThaiPostManifestDB';
 const DB_VERSION = 2; // Incremented for archives store
+
+if (CURRENT_ORG_ID) {
+    document.title = `[${CURRENT_ORG_ID.toUpperCase()}] Thai Post Bill (TPB)`;
+    window.addEventListener('DOMContentLoaded', () => {
+        const navBrand = document.querySelector('#nav-dashboard');
+        if (navBrand && !document.getElementById('org-workspace-badge')) {
+            const badge = document.createElement('span');
+            badge.id = 'org-workspace-badge';
+            badge.textContent = `🏢 ${CURRENT_ORG_ID.toUpperCase()}`;
+            badge.title = 'ฐานข้อมูลแยกอิสระสำหรับองค์กรนี้ (Local 100%)';
+            badge.style.cssText = 'margin-left: 8px; background: #0ea5e9; color: white; font-size: 0.7rem; font-weight: bold; padding: 2px 8px; border-radius: 999px; vertical-align: middle;';
+            navBrand.parentElement.appendChild(badge);
+        }
+    });
+}
 
 function initDB() {
     return new Promise((resolve, reject) => {
@@ -8578,7 +8595,8 @@ if (exportManifestExcelBtn) {
                 bytes.forEach(b => { bin += String.fromCharCode(b); });
                 const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
                 const baseUrl = window.location.origin + window.location.pathname;
-                const magicUrl = `${baseUrl}?setup=${b64}`;
+                const orgQuery = CURRENT_ORG_ID ? `org=${encodeURIComponent(CURRENT_ORG_ID)}&` : '';
+                const magicUrl = `${baseUrl}?${orgQuery}setup=${b64}`;
 
                 await navigator.clipboard.writeText(magicUrl);
                 alert(`🔗 คัดลอกลิงก์ตั้งค่าฟอร์มของ "${settings.company || 'บริษัทนี้'}" เรียบร้อยแล้ว!\n\nสามารถส่งลิงก์นี้ทาง Email หรือ LINE ให้ลูกค้าคลิกเปิดได้เลยโดยไม่ต้องแนบไฟล์ครับ`);
@@ -8611,8 +8629,9 @@ if (exportManifestExcelBtn) {
                     if (typeof updateMeterStatus === 'function') updateMeterStatus();
                     alert(`✅ ตั้งค่าฟอร์มสำหรับ "${compLabel}" เรียบร้อยพร้อมใช้งานแล้วครับ!`);
                 }
-                // Clean URL so refreshing doesn't re-prompt
-                window.history.replaceState({}, document.title, window.location.pathname);
+                // Clean ?setup=... from URL while preserving ?org=...
+                const cleanUrl = CURRENT_ORG_ID ? `${window.location.pathname}?org=${encodeURIComponent(CURRENT_ORG_ID)}` : window.location.pathname;
+                window.history.replaceState({}, document.title, cleanUrl);
             }
 
             // 2. Check Auto-Backup Reminder
