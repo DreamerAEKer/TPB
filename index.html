@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
-     <link rel="stylesheet" href="src/style.css?v=8.0.20">
+     <link rel="stylesheet" href="src/style.css?v=8.1.0">
     <style>
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
@@ -86,7 +86,7 @@
             </button>
             <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.2;">
                 <div style="font-size: 0.85rem; color: #64748b; font-weight: 600; opacity: 0.4;">&copy; MrAEK</div>
-                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.0.20</div>
+                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.1.0</div>
             </div>
         </div>
     </div>
@@ -615,7 +615,32 @@
                 </div>
             </div>
 
-            <div class="archive-table-wrapper" style="max-width: 1200px; margin-left: auto; margin-right: auto; width: 100%; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow-x: auto; -webkit-overflow-scrolling: touch;">
+            <!-- View Switcher Tabs (Monthly Table vs Left-to-Right Daily Comparison) -->
+            <div style="max-width: 1200px; margin: 0 auto 1rem auto; width: 100%; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="display: inline-flex; background: #e2e8f0; padding: 4px; border-radius: 10px; gap: 4px;">
+                    <button type="button" id="archive-tab-table-btn" style="background: white; color: #0f172a; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: bold; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.1); transition: all 0.2s;">
+                        📋 ตารางสรุปรายเดือน
+                    </button>
+                    <button type="button" id="archive-tab-daily-btn" style="background: transparent; color: #475569; border: none; padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: all 0.2s;">
+                        📅 เปรียบเทียบรายวัน (ซ้าย → ขวา)
+                    </button>
+                </div>
+                <div id="archive-cf-summary-badge" style="font-size: 0.85rem; color: #854d0e; background: #fefce8; border: 1px solid #fde047; padding: 6px 12px; border-radius: 8px; font-weight: 600; display: none;">
+                    <!-- Populated dynamically with monthly carry-forward verification -->
+                </div>
+            </div>
+
+            <!-- Left-to-Right Daily Comparison View -->
+            <div id="archive-daily-compare-wrapper" style="display: none; max-width: 1200px; margin: 0 auto 1.5rem auto; width: 100%;">
+                <div style="font-size: 0.85rem; color: #475569; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                    <span>💡 เลื่อนดูข้อมูลแต่ละวันจากซ้ายไปขวา เพื่อตรวจสอบ <b>ยกมา / ฝากส่งครั้งนี้ / รวมยกไป</b> และกด <b>แก้ไขใบนำส่ง</b> เพื่อปรับราคาให้ตรงตามจริงได้ทันที</span>
+                </div>
+                <div id="archive-daily-compare-strip" style="display: flex; flex-direction: row; gap: 14px; overflow-x: auto; padding: 6px 4px 16px 4px; align-items: stretch; -webkit-overflow-scrolling: touch;">
+                    <!-- Daily comparison cards generated dynamically left-to-right -->
+                </div>
+            </div>
+
+            <div id="archive-table-wrapper" class="archive-table-wrapper" style="max-width: 1200px; margin-left: auto; margin-right: auto; width: 100%; background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow-x: auto; -webkit-overflow-scrolling: touch;">
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead style="background: #f1f5f9; border-bottom: 2px solid #e2e8f0;">
                         <tr>
@@ -1204,6 +1229,18 @@
                 <input type="checkbox" id="set-exclude-island-eco" style="width: 20px; height: 20px;">
                 <label for="set-exclude-island-eco" style="color: #0369a1; margin: 0; cursor: pointer;">🏝️ ยกเว้นค่าพื้นที่เกาะ สำหรับ eCo-Post</label>
             </div>
+
+            <!-- Carry-Forward (ยกมา / ฝากส่งครั้งนี้ / รวม/ยกไป) Settings -->
+            <div class="form-group" style="margin-bottom: 1rem; flex-direction: row; align-items: center; gap: 10px; background: #fefce8; padding: 10px; border-radius: 8px; border: 1px solid #fde047;">
+                <input type="checkbox" id="set-show-carry-forward" style="width: 20px; height: 20px;">
+                <label for="set-show-carry-forward" style="color: #854d0e; margin: 0; cursor: pointer; font-weight: 600;">📊 แสดงยอดสะสม (ยกมา / ฝากส่งครั้งนี้ / รวม/ยกไป) บนใบนำส่งแรก</label>
+            </div>
+            <div id="carry-forward-fields" style="display: none; border: 1px solid #fde047; padding: 10px; border-radius: 8px; margin-bottom: 1rem; background: #fefce8;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label style="font-size: 0.8rem; color: #854d0e;">ยอดยกมาเริ่มต้นของเดือน (บาท) — ปกติใส่ 0 (ระบบจะบวกสะสมจากประวัติอัตโนมัติ)</label>
+                    <input type="number" id="set-carry-forward-initial" step="0.01" min="0" value="0" placeholder="0.00">
+                </div>
+            </div>
             
             <!-- Weight Hiding Section (v7.5.7) -->
             <div style="margin-bottom: 1rem; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-sizing: border-box;">
@@ -1329,7 +1366,7 @@
         <div style="color: #64748b; margin-top: 0.5rem;">กรุณารอสักครู่ (อาจใช้เวลา 1-5 วินาที สำหรับรายการจำนวนมาก)</div>
     </div>
 
-    <script src="src/qrious.min.js?v=8.0.20"></script>
-    <script src="src/main.js?v=8.0.20"></script>
+    <script src="src/qrious.min.js?v=8.1.0"></script>
+    <script src="src/main.js?v=8.1.0"></script>
 </body>
 </html>

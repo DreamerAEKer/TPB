@@ -1649,7 +1649,35 @@ function getFormattedPhoneForPrint(settings) {
     return settings.phone || '......................................';
 }
 
-function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1) {
+async function computeCarryForwardForCurrentBatch(currentItems, excludeArchiveId = null) {
+    let targetMonth = new Date().toISOString().substring(0, 7);
+    let cutoffTime = Infinity;
+    if (excludeArchiveId) {
+        const oldArc = await loadArchive(excludeArchiveId);
+        if (oldArc && oldArc.date) {
+            targetMonth = oldArc.date.substring(0, 7);
+            cutoffTime = new Date(oldArc.date).getTime();
+        }
+    }
+    const monthArchives = await loadArchivesByMonth(targetMonth);
+    const priorArchives = monthArchives.filter(a => {
+        if (a.isBackup) return false;
+        if (excludeArchiveId && a.id === excludeArchiveId) return false;
+        const t = new Date(a.date).getTime();
+        return t < cutoffTime;
+    });
+    const priorTotal = priorArchives.reduce((sum, a) => {
+        const batchFee = (a.items || []).reduce((s, it) => s + (parseFloat(it.fee) || 0), 0);
+        return sum + batchFee;
+    }, 0);
+    const initial = parseFloat(settings.carryForwardInitial) || 0;
+    const broughtForward = initial + priorTotal;
+    const currentDeposit = currentItems.reduce((sum, it) => sum + (parseFloat(it.fee) || 0), 0);
+    const carriedForward = broughtForward + currentDeposit;
+    return { broughtForward, currentDeposit, carriedForward, totalCount: currentItems.length };
+}
+
+function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryForwardInfo = null) {
     const ITEMS_PER_PAGE = 25;
     const totalPages = Math.ceil(itemsToPrint.length / ITEMS_PER_PAGE) || 1;
     let combinedHtml = '';
@@ -1807,6 +1835,16 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1) {
                         </tbody>
                     </table>
                 </div>
+                ${(settings.showCarryForward && carryForwardInfo && p === 0) ? `
+                <div style="margin-top: 8px; margin-bottom: 4px; padding: 6px 12px; border: 1px solid #94a3b8; border-radius: 4px; background: #fafafa; font-size: 10pt; display: flex; justify-content: space-between; align-items: center; page-break-inside: avoid;">
+                    <div style="font-weight: bold; color: #1e293b;">จำนวนรวมชุดนี้: ${carryForwardInfo.totalCount} ชิ้น</div>
+                    <div style="display: flex; gap: 18px;">
+                        <div>ยกมา: <b style="border-bottom: 1px dotted #000; padding: 0 6px;">${carryForwardInfo.broughtForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
+                        <div>ฝากส่งครั้งนี้: <b style="border-bottom: 1px dotted #000; padding: 0 6px;">${carryForwardInfo.currentDeposit.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
+                        <div>รวม/ยกไป: <b style="border-bottom: 3px double #000; padding: 0 6px;">${carryForwardInfo.carriedForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
+                    </div>
+                </div>
+                ` : ''}
                 <div style="display: flex; justify-content: space-between; margin-top: 15px; font-size: 9pt; page-break-inside: avoid;">
                     <div style="width: 32%; text-align: center; border: 1px solid #eee; padding: 4px; border-radius: 4px;">
                         <div style="font-weight: bold; margin-bottom: 28px;">รับผิดชอบฝากส่ง</div>
@@ -3301,8 +3339,9 @@ printBtn.onclick = () => {
   loadingOverlay.style.display = 'flex';
   
   // Use setTimeout to allow UI to show loader
-  setTimeout(() => {
-    printSection.innerHTML = generatePrintPages(filtered, currentServiceTab, manifestCopies);
+  setTimeout(async () => {
+    const cfInfo = settings.showCarryForward ? await computeCarryForwardForCurrentBatch(filtered, editingArchiveId) : null;
+    printSection.innerHTML = generatePrintPages(filtered, currentServiceTab, manifestCopies, cfInfo);
     loadingOverlay.style.display = 'none';
     window.print();
   }, 100);
@@ -3344,9 +3383,18 @@ dispatchBtn.onclick = async () => {
     const printSection = document.getElementById('print-section');
     loadingOverlay.style.display = 'flex';
     
-    setTimeout(() => {
+    setTimeout(async () => {
         let finalHtml = '';
         const paymentType = settings.paymentType || 'เงินสด';
+        const cfInfo = settings.showCarryForward ? await computeCarryForwardForCurrentBatch(shipments, editingArchiveId) : null;
+        let hasRenderedFirstManifest = false;
+        const consumeFirstManifestCf = () => {
+            if (!hasRenderedFirstManifest && cfInfo) {
+                hasRenderedFirstManifest = true;
+                return cfInfo;
+            }
+            return null;
+        };
 
         // --- Split Summary Sheets & Manifests (Reordered to group EMS and Others — v7.6.1) ---
         let sumCopies = 1;
@@ -3368,10 +3416,10 @@ dispatchBtn.onclick = async () => {
 
         // 2. ใบนำส่ง EMS (ในประเทศ & ต่างประเทศ)
         if (emsDomesticGroup.length > 0) {
-            finalHtml += generatePrintPages(emsDomesticGroup, "EMS ในประเทศ", emsManCopies);
+            finalHtml += generatePrintPages(emsDomesticGroup, "EMS ในประเทศ", emsManCopies, consumeFirstManifestCf());
         }
         if (emsIntlGroup.length > 0) {
-            finalHtml += generatePrintPages(emsIntlGroup, "EMS ต่างประเทศ", emsManCopies);
+            finalHtml += generatePrintPages(emsIntlGroup, "EMS ต่างประเทศ", emsManCopies, consumeFirstManifestCf());
         }
 
         // 3. ใบสรุป ลงทะเบียน และอื่นๆ
@@ -3386,10 +3434,10 @@ dispatchBtn.onclick = async () => {
             const parcelItems = otherGroup.filter(s => s.serviceType === 'PARCEL');
             const customItems = otherGroup.filter(s => s.serviceType === 'CUSTOM');
 
-            if (regItems.length > 0)    finalHtml += generatePrintPages(regItems,    "ลงทะเบียน", otherManCopies);
-            if (ecoItems.length > 0)    finalHtml += generatePrintPages(ecoItems,    "eco-Post",  otherManCopies);
-            if (parcelItems.length > 0) finalHtml += generatePrintPages(parcelItems, "พัสดุ",     otherManCopies);
-            if (customItems.length > 0) finalHtml += generatePrintPages(customItems, "อื่นๆ",     otherManCopies);
+            if (regItems.length > 0)    finalHtml += generatePrintPages(regItems,    "ลงทะเบียน", otherManCopies, consumeFirstManifestCf());
+            if (ecoItems.length > 0)    finalHtml += generatePrintPages(ecoItems,    "eco-Post",  otherManCopies, consumeFirstManifestCf());
+            if (parcelItems.length > 0) finalHtml += generatePrintPages(parcelItems, "พัสดุ",     otherManCopies, consumeFirstManifestCf());
+            if (customItems.length > 0) finalHtml += generatePrintPages(customItems, "อื่นๆ",     otherManCopies, consumeFirstManifestCf());
         }
         
         printSection.innerHTML = finalHtml;
@@ -3822,6 +3870,17 @@ function populateSettingsUI() {
     document.getElementById('sig-names-fields').style.display = settings.showSignatureNames ? 'block' : 'none';
     document.getElementById('set-exclude-island-ems').checked = settings.excludeIslandEMS || false;
     document.getElementById('set-exclude-island-eco').checked = settings.excludeIslandEco || false;
+    const cfChk = document.getElementById('set-show-carry-forward');
+    const cfFields = document.getElementById('carry-forward-fields');
+    const cfInit = document.getElementById('set-carry-forward-initial');
+    if (cfChk) {
+        cfChk.checked = settings.showCarryForward || false;
+        cfChk.onchange = () => {
+            if (cfFields) cfFields.style.display = cfChk.checked ? 'block' : 'none';
+        };
+    }
+    if (cfFields) cfFields.style.display = settings.showCarryForward ? 'block' : 'none';
+    if (cfInit) cfInit.value = settings.carryForwardInitial || 0;
     
     document.getElementById('set-special-ems-enabled').checked = settings.specialEmsEnabled || false;
     document.getElementById('set-special-ems-package').value = settings.specialEmsPackage || 'A12';
@@ -4430,6 +4489,10 @@ saveSettingsBtn.onclick = async () => {
     settings.homeZip = document.getElementById('settings-home-zip').value;
     settings.excludeIslandEMS = document.getElementById('set-exclude-island-ems').checked;
     settings.excludeIslandEco = document.getElementById('set-exclude-island-eco').checked;
+    const cfChkSave = document.getElementById('set-show-carry-forward');
+    const cfInitSave = document.getElementById('set-carry-forward-initial');
+    if (cfChkSave) settings.showCarryForward = cfChkSave.checked;
+    if (cfInitSave) settings.carryForwardInitial = parseFloat(cfInitSave.value) || 0;
     
     settings.specialEmsEnabled = document.getElementById('set-special-ems-enabled').checked;
     settings.specialEmsPackage = document.getElementById('set-special-ems-package').value;
@@ -5293,7 +5356,174 @@ async function renderArchiveView() {
     document.getElementById('monthly-other-count').textContent = totalOtherCount.toLocaleString();
     document.getElementById('monthly-other-fee').textContent = totalOtherFee.toLocaleString();
     document.getElementById('monthly-total-fee').textContent = (totalEmsFee + totalOtherFee).toLocaleString();
+
+    renderDailyComparisonStrip(days, dayGroups);
 }
+
+function renderDailyComparisonStrip(days, dayGroups) {
+    const strip = document.getElementById('archive-daily-compare-strip');
+    const summaryBadge = document.getElementById('archive-cf-summary-badge');
+    if (!strip) return;
+
+    const initialCf = parseFloat(settings.carryForwardInitial) || 0;
+    let runningCf = initialCf;
+    let monthDepositTotal = 0;
+
+    if (days.length === 0) {
+        strip.innerHTML = `<div style="width: 100%; text-align: center; padding: 32px; background: white; border-radius: 10px; border: 1px dashed #cbd5e1; color: #64748b;">ไม่มีข้อมูลประวัติการส่งในเดือนนี้</div>`;
+        if (summaryBadge) summaryBadge.style.display = 'none';
+        return;
+    }
+
+    strip.innerHTML = '';
+
+    days.forEach((day, idx) => {
+        const batches = (dayGroups[day] || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+        const activeBatches = batches.filter(b => !b.isBackup);
+
+        let dayEmsCount = 0, dayEmsFee = 0;
+        let dayOtherCount = 0, dayOtherFee = 0;
+
+        activeBatches.forEach(b => {
+            (b.items || []).forEach(item => {
+                const fee = parseFloat(item.fee) || 0;
+                if (isEMSGroup(item)) {
+                    dayEmsCount++;
+                    dayEmsFee += fee;
+                } else {
+                    dayOtherCount++;
+                    dayOtherFee += fee;
+                }
+            });
+        });
+
+        const dayBroughtForward = runningCf;
+        const dayDeposit = dayEmsFee + dayOtherFee;
+        const dayCarriedForward = dayBroughtForward + dayDeposit;
+        runningCf = dayCarriedForward;
+        monthDepositTotal += dayDeposit;
+
+        const displayDate = new Date(day).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        const totalItems = dayEmsCount + dayOtherCount;
+
+        const card = document.createElement('div');
+        card.style.cssText = 'min-width: 295px; max-width: 315px; flex-shrink: 0; background: white; border-radius: 12px; border: 1.5px solid #e2e8f0; box-shadow: 0 4px 10px rgba(0,0,0,0.04); display: flex; flex-direction: column; overflow: hidden;';
+
+        let batchesHtml = '';
+        activeBatches.forEach((b, bIdx) => {
+            const bTime = new Date(b.date).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+            const bCount = (b.items || []).length;
+            const bFee = (b.items || []).reduce((s, it) => s + (parseFloat(it.fee) || 0), 0);
+            batchesHtml += `
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem;">
+                        <span style="font-weight: 700; color: #334155;">ใบที่ ${bIdx + 1} <span style="font-weight: normal; color: #64748b;">(${bTime} น.)</span></span>
+                        <span style="font-weight: 700; color: #0f766e;">${bFee.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})} บ.</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: #64748b;">
+                        <span>${bCount} ชิ้น • ${b.paymentType || 'เงินสด'}</span>
+                        <div style="display: flex; gap: 4px;">
+                            <button type="button" class="daily-view-btn" data-bid="${b.id}" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: bold; cursor: pointer;">🔍 ดู</button>
+                            <button type="button" class="daily-edit-btn" data-bid="${b.id}" style="background: #fef3c7; color: #b45309; border: 1px solid #fde68a; padding: 2px 7px; border-radius: 5px; font-size: 0.72rem; font-weight: bold; cursor: pointer;">✏️ แก้ไข</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+
+        card.innerHTML = `
+            <div style="background: linear-gradient(135deg, #1e293b 0%, #334155 100%); color: white; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-weight: bold; font-size: 0.92rem;">📅 ${displayDate}</div>
+                <span style="background: #10b981; color: white; font-size: 0.68rem; font-weight: bold; padding: 2px 7px; border-radius: 999px;">วันที่ ${idx + 1}</span>
+            </div>
+            <div style="padding: 10px 12px; background: #fefce8; border-bottom: 1px solid #fde047; font-size: 0.82rem; display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; color: #713f12;">
+                    <span>ยกมา:</span>
+                    <b>${dayBroughtForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})} บาท</b>
+                </div>
+                <div style="display: flex; justify-content: space-between; color: #0369a1;">
+                    <span>ฝากส่งครั้งนี้ (${totalItems} ชิ้น):</span>
+                    <b>+${dayDeposit.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})} บาท</b>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-top: 1px dashed #ca8a04; padding-top: 4px; margin-top: 2px; color: #166534; font-size: 0.9rem;">
+                    <span style="font-weight: bold;">รวม / ยกไป:</span>
+                    <b style="border-bottom: 2px double #166534;">${dayCarriedForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})} บาท</b>
+                </div>
+            </div>
+            <div style="padding: 8px 12px; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.75rem;">
+                <div style="background: #fff1f2; color: #be123c; padding: 5px 8px; border-radius: 6px; text-align: center;">
+                    <div style="font-weight: bold;">EMS</div>
+                    <div>${dayEmsCount} ชิ้น • ${dayEmsFee.toLocaleString()} บ.</div>
+                </div>
+                <div style="background: #f0f9ff; color: #0369a1; padding: 5px 8px; border-radius: 6px; text-align: center;">
+                    <div style="font-weight: bold;">อื่นๆ</div>
+                    <div>${dayOtherCount} ชิ้น • ${dayOtherFee.toLocaleString()} บ.</div>
+                </div>
+            </div>
+            <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; max-height: 260px; overflow-y: auto;">
+                ${batchesHtml || '<div style="text-align:center; color:#94a3b8; font-size:0.8rem;">ไม่มีรายการฝากส่ง</div>'}
+            </div>
+        `;
+
+        card.querySelectorAll('.daily-edit-btn').forEach(btn => {
+            btn.onclick = () => window.editArchiveBatch(btn.dataset.bid, batches);
+        });
+        card.querySelectorAll('.daily-view-btn').forEach(btn => {
+            btn.onclick = () => {
+                renderBillDetailPanel(btn.dataset.bid, batches);
+                const detailEl = document.getElementById('archive-bill-detail-panel');
+                if (detailEl) detailEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            };
+        });
+
+        strip.appendChild(card);
+    });
+
+    if (summaryBadge) {
+        summaryBadge.style.display = 'inline-block';
+        summaryBadge.innerHTML = `📊 ยกมาต้นเดือน: <b>${initialCf.toLocaleString()}</b> &nbsp;|&nbsp; ฝากส่งทั้งเดือน: <b>+${monthDepositTotal.toLocaleString()}</b> &nbsp;|&nbsp; รวม/ยกไป: <b style="color:#166534;">${runningCf.toLocaleString()} บาท</b>`;
+    }
+}
+
+// Archive View Switcher (Monthly Table vs Left-to-Right Daily Comparison)
+const archiveTabTableBtn = document.getElementById('archive-tab-table-btn');
+const archiveTabDailyBtn = document.getElementById('archive-tab-daily-btn');
+const archiveTableWrapper = document.getElementById('archive-table-wrapper');
+const archiveDailyCompareWrapper = document.getElementById('archive-daily-compare-wrapper');
+
+function switchArchiveSubTab(mode) {
+    if (!archiveTableWrapper || !archiveDailyCompareWrapper) return;
+    if (mode === 'daily') {
+        archiveTableWrapper.style.display = 'none';
+        archiveDailyCompareWrapper.style.display = 'block';
+        if (archiveTabDailyBtn) {
+            archiveTabDailyBtn.style.background = 'white';
+            archiveTabDailyBtn.style.color = '#0f172a';
+            archiveTabDailyBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+        }
+        if (archiveTabTableBtn) {
+            archiveTabTableBtn.style.background = 'transparent';
+            archiveTabTableBtn.style.color = '#475569';
+            archiveTabTableBtn.style.boxShadow = 'none';
+        }
+    } else {
+        archiveTableWrapper.style.display = 'block';
+        archiveDailyCompareWrapper.style.display = 'none';
+        if (archiveTabTableBtn) {
+            archiveTabTableBtn.style.background = 'white';
+            archiveTabTableBtn.style.color = '#0f172a';
+            archiveTabTableBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+        }
+        if (archiveTabDailyBtn) {
+            archiveTabDailyBtn.style.background = 'transparent';
+            archiveTabDailyBtn.style.color = '#475569';
+            archiveTabDailyBtn.style.boxShadow = 'none';
+        }
+    }
+}
+
+if (archiveTabTableBtn) archiveTabTableBtn.onclick = () => switchArchiveSubTab('table');
+if (archiveTabDailyBtn) archiveTabDailyBtn.onclick = () => switchArchiveSubTab('daily');
 
 exportCsvBtn.onclick = () => {
     const rows = Array.from(archiveList.querySelectorAll('tr'));
