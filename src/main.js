@@ -1695,7 +1695,14 @@ async function computeCarryForwardForCurrentBatch(currentItems, excludeArchiveId
 }
 
 function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryForwardInfo = null) {
-    const ITEMS_PER_PAGE = 25;
+    const ITEMS_PER_PAGE = parseInt(settings.itemsPerPage, 10) || 25;
+    const rowStyleMap = {
+        20: { rowH: '28px', fontSize: '11.5pt', noteFont: '8.5pt' },
+        25: { rowH: '24px', fontSize: '11pt',   noteFont: '8pt' },
+        30: { rowH: '20px', fontSize: '10pt',   noteFont: '7.5pt' },
+        35: { rowH: '17.5px', fontSize: '9.2pt', noteFont: '7pt' }
+    };
+    const layoutCfg = rowStyleMap[ITEMS_PER_PAGE] || rowStyleMap[25];
     const totalPages = Math.ceil(itemsToPrint.length / ITEMS_PER_PAGE) || 1;
     let combinedHtml = '';
 
@@ -1782,18 +1789,18 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
                 const weightStyle = isVolWeight ? 'font-weight: bold;' : '';
                 
                 rowsHtml += `
-                    <tr style="height: 24px;">
+                    <tr style="height: ${layoutCfg.rowH};">
                         <td style="padding: 1px 4px; text-align: center;">${p * ITEMS_PER_PAGE + i + 1}</td>
                         <td style="text-align: left; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayRecipient}</td>
                         <td style="text-align: left; padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${displayDestination}</td>
                         <td style="padding: 1px 4px; text-align: left; font-weight: bold; white-space: nowrap;">${trackingCellContent}</td>
                         <td style="padding: 1px 4px; text-align: center; white-space: nowrap; ${weightStyle}">${displayWeight}</td>
                         <td style="padding: 1px 4px; text-align: center; white-space: nowrap;">${displayFee}</td>
-                        <td style="padding: 1px 4px; font-size: 8pt; text-align: center; white-space: nowrap;">${generateShipmentNote(s)}</td>
+                        <td style="padding: 1px 4px; font-size: ${layoutCfg.noteFont}; text-align: center; white-space: nowrap;">${generateShipmentNote(s)}</td>
                     </tr>
                 `;
             } else {
-                rowsHtml += `<tr style="height: 24px;"><td style="padding: 1px 4px; text-align: center;">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+                rowsHtml += `<tr style="height: ${layoutCfg.rowH};"><td style="padding: 1px 4px; text-align: center;">&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
             }
         }
         
@@ -1818,7 +1825,7 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
                     </div>
                 </div>
                 <div style="margin-bottom: 2px;">
-                    <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 11pt; table-layout: fixed;" border="1">
+                    <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: ${layoutCfg.fontSize}; table-layout: fixed;" border="1">
                         <thead style="background: #f0f0f0;">
                             <tr>
                                 <th style="padding: 6px; width: 40px; text-align: center;">ลำดับ</th>
@@ -8692,6 +8699,7 @@ if (exportManifestExcelBtn) {
 (function initDashboardQuickMetaBar() {
     const qDate = document.getElementById('quick-date-input');
     const qSession = document.getElementById('quick-session-input');
+    const qItemsPerPage = document.getElementById('quick-items-per-page');
     const qBadge = document.getElementById('quick-company-payment-badge');
     const setDateEl = document.getElementById('set-date');
     const setSessionEl = document.getElementById('set-session');
@@ -8700,6 +8708,7 @@ if (exportManifestExcelBtn) {
     function syncQuickMetaUI() {
         if (qDate && document.activeElement !== qDate) qDate.value = settings.date || '';
         if (qSession && document.activeElement !== qSession) qSession.value = settings.session || '';
+        if (qItemsPerPage) qItemsPerPage.value = String(settings.itemsPerPage || 25);
         if (qBadge) {
             const comp = settings.company ? settings.company.trim() : 'ยังไม่ระบุบริษัท';
             const pay = settings.paymentType || 'เงินสด';
@@ -8719,6 +8728,12 @@ if (exportManifestExcelBtn) {
         qSession.addEventListener('input', async () => {
             settings.session = qSession.value;
             if (setSessionEl) setSessionEl.value = qSession.value;
+            await saveToDB('settings', settings);
+        });
+    }
+    if (qItemsPerPage) {
+        qItemsPerPage.addEventListener('change', async () => {
+            settings.itemsPerPage = parseInt(qItemsPerPage.value, 10) || 25;
             await saveToDB('settings', settings);
         });
     }
