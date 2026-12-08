@@ -270,12 +270,84 @@ const REMOTE_AREAS = {
 
 const PARTIAL_REMOTE_ZIPS = ["20150", "21160", "23000", "23120", "81130", "82000", "84220", "85000", "91000", "91110", "92110", "92120"];
 
+// --- SPECIAL AREA RULES 2570 (ปณท รป.(รฝ.1)/1121 ลว. 10 พ.ย. 2569 — มีผลบังคับใช้ 1 มกราคม 2570) ---
+const SPECIAL_AREA_2570_EFFECTIVE_DATE = new Date('2027-01-01T00:00:00+07:00');
+
+const SPECIAL_AREAS_2570 = {
+    // 1. พื้นที่ท่องเที่ยวพิเศษ (6 รหัสไปรษณีย์ — จ.ภูเก็ต)
+    TOURIST: new Set(["83000", "83100", "83110", "83120", "83130", "83150"]),
+    // 2. พื้นที่เกาะ ทั้งรหัสไปรษณีย์ (11 รหัสไปรษณีย์)
+    ISLAND_FULL: new Set(["20120", "23170", "81150", "81210", "82160", "84140", "84310", "84320", "84330", "84280", "84360"]),
+    // 3. พื้นที่เกาะ บางส่วนของรหัสไปรษณีย์ (12 รหัสไปรษณีย์)
+    ISLAND_PARTIAL: new Set(PARTIAL_REMOTE_ZIPS),
+    // 4. พื้นที่ห่างไกล (52 รหัสไปรษณีย์ — 9 จังหวัด: เชียงใหม่, น่าน, เชียงราย, แม่ฮ่องสอน, ตาก, กาญจนบุรี, ปัตตานี, ยะลา, นราธิวาส)
+    REMOTE: new Set([
+        "50250", "50310", "50350",
+        "55130", "55220",
+        "57170", "57180", "57260", "57310", "57340",
+        "58000", "58110", "58120", "58130", "58140", "58150",
+        "63150", "63170",
+        "71180", "71240",
+        "94000", "94110", "94120", "94130", "94140", "94150", "94160", "94170", "94180", "94190", "94220", "94230",
+        "95000", "95110", "95120", "95130", "95140", "95150", "95160", "95170",
+        "96000", "96110", "96120", "96130", "96140", "96150", "96160", "96170", "96180", "96190", "96210", "96220"
+    ])
+};
+
+function isSpecialArea2570OfficiallyActive() {
+    return Date.now() >= SPECIAL_AREA_2570_EFFECTIVE_DATE.getTime();
+}
+
+function isSpecialArea2570Active() {
+    // เมื่อถึง 1 ม.ค. 2570 บังคับใช้เกณฑ์ใหม่ทันที (ปิดเกณฑ์เดิมออกจากแอปโดยอัตโนมัติ)
+    // ก่อนถึงวันดังกล่าว สามารถเปิดโหมดทดลองใช้ล่วงหน้าได้จากหน้าตั้งค่า
+    return isSpecialArea2570OfficiallyActive() || !!(settings && settings.previewSpecialArea2570);
+}
+
+function getSpecialAreaCategory(zip) {
+    if (!zip) return null;
+    if (SPECIAL_AREAS_2570.TOURIST.has(zip)) return 'TOURIST';
+    if (SPECIAL_AREAS_2570.ISLAND_FULL.has(zip) || SPECIAL_AREAS_2570.ISLAND_PARTIAL.has(zip)) return 'ISLAND';
+    if (SPECIAL_AREAS_2570.REMOTE.has(zip)) return 'REMOTE';
+    return null;
+}
+
+function getSpecialAreaSurcharge(type, zip, options = {}) {
+    if (!options || !options.isRemote) return 0;
+    // เกณฑ์เดิม (ก่อน 1 ม.ค. 2570): +20 บาท ทุกประเภท
+    if (!isSpecialArea2570Active()) return 20;
+
+    // เกณฑ์ใหม่ 2570:
+    // 1.2.2 กลุ่มอัตราค่าบริการพิเศษ (EMS Package A1-A12 / เฉพาะราย และไม่ใช่ EMS ขนาดใหญ่)
+    const isSpecialRate = (type === 'EMS' && isSpecialEmsActive() && !options.isLarge);
+    if (isSpecialRate) {
+        const cat = getSpecialAreaCategory(zip);
+        if (cat === 'ISLAND') return 50;
+        if (cat === 'REMOTE') return 40;
+        if (cat === 'TOURIST') return 20;
+        return 20;
+    }
+    // 1.2.1 กลุ่มอัตราค่าบริการปกติ (EMS ปกติ, EMS ขนาดใหญ่, eCo-Post): +20 บาท ทุกประเภทพื้นที่พิเศษ
+    return 20;
+}
+
+function getSpecialAreaBadgeText(type, zip, options = {}) {
+    const fee = getSpecialAreaSurcharge(type, zip, { ...options, isRemote: true });
+    if (!isSpecialArea2570Active()) {
+        return `บวกพื้นที่ห่างไกล (+${fee} บาท)`;
+    }
+    const cat = getSpecialAreaCategory(zip);
+    if (cat === 'TOURIST') return `บวกพื้นที่ท่องเที่ยวพิเศษ (+${fee} บาท)`;
+    if (cat === 'ISLAND') return `บวกพื้นที่เกาะ (+${fee} บาท)`;
+    return `บวกพื้นที่ห่างไกล (+${fee} บาท)`;
+}
+
 // --- APP STATE ---
 let shipments = [];
 let history = [];
 let historyIndex = 0;
 let currentServiceTab = 'EMS';
-let settings = { company: '', address: '', phone: '', mobilePhone: '', creditUseOffice: false, creditOfficePhone: '', creditOfficeExt: '', meterUseOffice: false, meterOfficePhone: '', meterOfficeExt: '', license: '', fuelSurcharge: true, paymentType: 'เงินสด', defaultPrefixes: {}, showSignatureNames: false, responsibleName: '', senderName: '', logo: null, logoWidth: 150, logoAlign: 'left', postOffice: 'ไปรษณีย์กลาง 10501', meterDescending: 0, meterAscending: 0, meterTopUps: [], homeZip: '', specialEmsEnabled: false, specialEmsPackage: 'A12', specialEmsLicenseKey: '', hideWeightServices: ['ORD', 'PRINTED'] };
+let settings = { company: '', address: '', phone: '', mobilePhone: '', creditUseOffice: false, creditOfficePhone: '', creditOfficeExt: '', meterUseOffice: false, meterOfficePhone: '', meterOfficeExt: '', license: '', fuelSurcharge: true, paymentType: 'เงินสด', defaultPrefixes: {}, showSignatureNames: false, responsibleName: '', senderName: '', logo: null, logoWidth: 150, logoAlign: 'left', postOffice: 'ไปรษณีย์กลาง 10501', meterDescending: 0, meterAscending: 0, meterTopUps: [], homeZip: '', specialEmsEnabled: false, specialEmsPackage: 'A12', specialEmsLicenseKey: '', hideWeightServices: ['ORD', 'PRINTED'], previewSpecialArea2570: false };
 let editingArchiveId = null;
 let currentView = 'dashboard';
 let currentWeightUnit = 'g';
@@ -508,9 +580,9 @@ function calculateBaseFee(type, weight, options = {}) {
         }
     }
     
-    // Remote Area Surcharge (+20 THB) - v5.1.0
+    // Special Area Surcharge (Legacy +20 THB / 2570 Rules: +20/+40/+50 THB) - v8.9.0
     if (options.isRemote) {
-        baseFee += 20;
+        baseFee += getSpecialAreaSurcharge(type, options.zip || null, options);
     }
 
     return baseFee;
@@ -1248,11 +1320,11 @@ function applySmartPricing(i) {
     const hasIslandText = destinationVal.includes('เกาะ');
     const canHaveRemote = (s.serviceType !== 'PARCEL' && s.serviceType !== 'REG' && s.serviceType !== 'CUSTOM');
     const isActuallyRemote = zip && isRemoteArea(zip, s.isIsland || hasIslandText) && canHaveRemote && hasIslandText;
-    const base = calculateBaseFee(s.serviceType, s.weight, s.options || {});
+    const base = calculateBaseFee(s.serviceType, s.weight, { ...(s.options || {}), zip });
     const currentFee = parseFloat(s.fee);
 
     if (isActuallyRemote && currentFee === base) {
-        s.fee = base + 20;
+        s.fee = base + getSpecialAreaSurcharge(s.serviceType, zip, { ...(s.options || {}), isRemote: true });
     }
 }
 
@@ -1413,7 +1485,7 @@ function updatePreview() {
           // Clear remote area -> Hide checkbox, show badge instead
           remoteCheckContainer.classList.add('hidden');
           remoteStatusBadge.classList.remove('hidden');
-          remoteStatusBadge.querySelector('.badge-text').textContent = 'บวกพื้นที่ห่างไกล (+20 บาท)';
+          remoteStatusBadge.querySelector('.badge-text').textContent = getSpecialAreaBadgeText(activeSvc, zip, { isLarge: false });
       }
       
       // Secondary check: if it's partial and user unchecked it, badge should definitely be hidden
@@ -1503,7 +1575,7 @@ function updatePreview() {
         isLarge: isLarge
       });
       let total = base;
-      if (optRemote.checked) total += 20;
+      if (optRemote.checked) total += getSpecialAreaSurcharge(activeSvc, zip, { isRemote: true, isLarge });
       
       if (settings.fuelSurcharge && (activeSvc === 'EMS' || activeSvc === 'ECO')) {
           total += 3;
@@ -3918,6 +3990,25 @@ function populateSettingsUI() {
     document.getElementById('sig-names-fields').style.display = settings.showSignatureNames ? 'block' : 'none';
     document.getElementById('set-exclude-island-ems').checked = settings.excludeIslandEMS || false;
     document.getElementById('set-exclude-island-eco').checked = settings.excludeIslandEco || false;
+    const setPreview2570 = document.getElementById('set-preview-special-area-2570');
+    const ruleStatusEl = document.getElementById('special-area-rule-status');
+    if (setPreview2570) {
+        const official2570 = isSpecialArea2570OfficiallyActive();
+        setPreview2570.checked = official2570 || !!settings.previewSpecialArea2570;
+        setPreview2570.disabled = official2570;
+        if (ruleStatusEl) {
+            if (official2570) {
+                ruleStatusEl.innerHTML = '✅ <b>บังคับใช้เกณฑ์พื้นที่พิเศษ 2570 อย่างเป็นทางการแล้ว</b> (ปิดหลักเกณฑ์เดิมออกจากระบบ — เก็บไว้เป็นข้อมูลอ้างอิงในคู่มือเท่านั้น)';
+                ruleStatusEl.style.color = '#065f46';
+            } else if (settings.previewSpecialArea2570) {
+                ruleStatusEl.innerHTML = '🧪 <b>กำลังเปิดโหมดทดลองใช้เกณฑ์ 2570 ล่วงหน้า</b> (อัตราปกติ +20฿ / อัตราพิเศษ: ท่องเที่ยว +20฿, ห่างไกล +40฿, เกาะ +50฿)';
+                ruleStatusEl.style.color = '#b45309';
+            } else {
+                ruleStatusEl.innerHTML = '📌 สถานะปัจจุบัน: <b>ใช้เกณฑ์เดิม (+20฿ ทุกพื้นที่)</b> • เมื่อถึง 1 ม.ค. 2570 ระบบจะเปิดใช้เกณฑ์ใหม่และปิดเกณฑ์เดิมอัตโนมัติ';
+                ruleStatusEl.style.color = '#1e3a8a';
+            }
+        }
+    }
     const cfChk = document.getElementById('set-show-carry-forward');
     const pfChk = document.getElementById('set-show-post-family');
     if (pfChk) pfChk.checked = (settings.showPostFamily !== false);
@@ -4539,6 +4630,10 @@ saveSettingsBtn.onclick = async () => {
     settings.homeZip = document.getElementById('settings-home-zip').value;
     settings.excludeIslandEMS = document.getElementById('set-exclude-island-ems').checked;
     settings.excludeIslandEco = document.getElementById('set-exclude-island-eco').checked;
+    const setPreview2570Save = document.getElementById('set-preview-special-area-2570');
+    if (setPreview2570Save) {
+        settings.previewSpecialArea2570 = isSpecialArea2570OfficiallyActive() ? true : !!setPreview2570Save.checked;
+    }
     const cfChkSave = document.getElementById('set-show-carry-forward');
     const pfChkSave = document.getElementById('set-show-post-family');
     if (pfChkSave) settings.showPostFamily = pfChkSave.checked;
@@ -4585,6 +4680,7 @@ saveSettingsBtn.onclick = async () => {
         if (!s.options) s.options = {};
         const zipMatch = s.destination ? s.destination.match(/\d{5}/) : null;
         const zip = zipMatch ? zipMatch[0] : null;
+        s.options.zip = zip;
         const isRemoteZip = zip && !!REMOTE_AREAS[zip];
         const homeZipGroup = settings.homeZip ? REMOTE_AREAS[settings.homeZip] : null;
         const zipGroup = zip ? REMOTE_AREAS[zip] : null;
@@ -7998,6 +8094,7 @@ async function applyBatchChanges() {
         // 4. Update remote & island surcharge status
         const zipMatch = s.destination ? s.destination.match(/\d{5}/) : null;
         const zip = zipMatch ? zipMatch[0] : null;
+        s.options.zip = zip;
         const isRemoteZip = zip && !!REMOTE_AREAS[zip];
         const homeZipGroup = settings.homeZip ? REMOTE_AREAS[settings.homeZip] : null;
         const zipGroup = zip ? REMOTE_AREAS[zip] : null;

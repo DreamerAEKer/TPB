@@ -86,7 +86,7 @@
             </button>
             <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.2;">
                 <div id="mraek-secret-trigger" style="font-size: 0.85rem; color: #64748b; font-weight: 600; opacity: 0.4; user-select: none;">&copy; MrAEK</div>
-                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.8.1</div>
+                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.9.0</div>
             </div>
         </div>
     </div>
@@ -320,7 +320,7 @@
         </aside>
 
         <main class="main-content">
-            <!-- Prominent Quick Date & Round Bar on Main Dashboard (v8.8.1) -->
+            <!-- Prominent Quick Date & Round Bar on Main Dashboard (v8.9.0) -->
             <div id="dashboard-quick-meta-bar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%); border: 1.5px solid #f59e0b; border-radius: 10px; padding: 6px 12px; margin-bottom: 8px; font-size: 0.8rem; box-shadow: 0 2px 5px rgba(245,158,11,0.12);">
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <label style="display: flex; align-items: center; gap: 5px; font-weight: 700; color: #92400e;">
@@ -346,7 +346,7 @@
                 </div>
             </div>
 
-            <!-- Auto-Backup Reminder Banner (v8.8.1) -->
+            <!-- Auto-Backup Reminder Banner (v8.9.0) -->
             <div id="backup-reminder-banner" style="display: none; background: linear-gradient(90deg, #fefce8 0%, #fef9c3 100%); border: 1.5px solid #facc15; border-radius: 10px; padding: 8px 14px; margin-bottom: 10px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; color: #854d0e; box-shadow: 0 2px 6px rgba(250,204,21,0.18);">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 1.1rem;">⚠️</span>
@@ -832,7 +832,7 @@
         </div>
     </div>
 
-    <!-- 🤖 Smart Excel / Google Sheet Import Mapper Modal (v8.8.1) -->
+    <!-- 🤖 Smart Excel / Google Sheet Import Mapper Modal (v8.9.0) -->
     <div id="smart-import-modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 1080; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
         <div style="background: white; padding: 1.5rem; border-radius: 16px; width: 920px; max-width: 96%; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.6rem;">
@@ -889,6 +889,7 @@
                 <button type="button" class="guide-tab" data-guide="ems-tariff" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📈 อัตราค่าส่ง EMS</button>
                 <button type="button" class="guide-tab" data-guide="tariff" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📄 ตารางค่าส่งลงทะเบียน/พัสดุ</button>
                 <button type="button" class="guide-tab" data-guide="ar-ins" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📩 ตอบรับ (AR) &amp; รับประกัน</button>
+                <button type="button" class="guide-tab" data-guide="special-area" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">🗺️ พื้นที่พิเศษ 2570</button>
             </div>
 
             <!-- Modal Contents -->
@@ -1211,6 +1212,62 @@
                     </div>
                 </div>
 
+                <!-- Special Area 2570 Guide Section -->
+                <div id="guide-sec-special-area" class="guide-section" style="display: none;">
+                    <div style="background: #eff6ff; border: 1px solid #93c5fd; border-radius: 10px; padding: 14px; margin-bottom: 14px;">
+                        <div style="font-weight: 800; color: #1e40af; font-size: 0.95rem; margin-bottom: 4px;">
+                            🗺️ เกณฑ์อัตราค่าบริการพื้นที่พิเศษ (มีผลบังคับใช้ 1 มกราคม 2570)
+                        </div>
+                        <div style="font-size: 0.8rem; color: #1e3a8a; line-height: 1.5;">
+                            อ้างอิงบันทึกข้อความ ปณท รป.(รฝ.1)/1121 ลงวันที่ 10 พฤศจิกายน 2569 • ระบบจะปรับใช้เกณฑ์ใหม่ให้อัตโนมัติในวันที่ <b>1 ม.ค. 2570</b> (สามารถเปิดทดลองใช้ล่วงหน้าได้ในเมนู <b>ตั้งค่า ⚙️</b>)
+                        </div>
+                    </div>
+
+                    <table class="guide-table" style="width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 14px;">
+                        <thead>
+                            <tr style="background: #f1f5f9; border-bottom: 2px solid #cbd5e1;">
+                                <th style="padding: 8px; text-align: left;">ประเภทพื้นที่พิเศษ</th>
+                                <th style="padding: 8px; text-align: center;">จำนวนรหัส ปณ.</th>
+                                <th style="padding: 8px; text-align: center;">กลุ่มอัตราปกติ<br><span style="font-weight: normal; font-size: 0.72rem;">(EMS ปกติ / ใหญ่ / eCo-Post)</span></th>
+                                <th style="padding: 8px; text-align: center;">กลุ่มอัตราพิเศษ<br><span style="font-weight: normal; font-size: 0.72rem;">(Package A1–A12 / เฉพาะราย)</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 8px; font-weight: 700; color: #0369a1;">🏖️ พื้นที่ท่องเที่ยวพิเศษ <span style="font-weight: normal; color: #64748b;">(จ.ภูเก็ต)</span></td>
+                                <td style="padding: 8px; text-align: center;">6 รหัส</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700;">+20 บาท/ชิ้น</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700; color: #0369a1;">+20 บาท/ชิ้น</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 8px; font-weight: 700; color: #b45309;">⛰️ พื้นที่ห่างไกล <span style="font-weight: normal; color: #64748b;">(9 จังหวัด)</span></td>
+                                <td style="padding: 8px; text-align: center;">52 รหัส</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700;">+20 บาท/ชิ้น</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700; color: #b45309;">+40 บาท/ชิ้น</td>
+                            </tr>
+                            <tr style="border-bottom: 1px solid #e2e8f0;">
+                                <td style="padding: 8px; font-weight: 700; color: #be123c;">🏝️ พื้นที่เกาะ <span style="font-weight: normal; color: #64748b;">(ทั้งรหัส 11 + บางส่วน 12)</span></td>
+                                <td style="padding: 8px; text-align: center;">23 รหัส</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700;">+20 บาท/ชิ้น</td>
+                                <td style="padding: 8px; text-align: center; font-weight: 700; color: #be123c;">+50 บาท/ชิ้น</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div style="font-size: 0.78rem; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 14px; line-height: 1.55;">
+                        <b>📌 ข้อยกเว้น (หมายเหตุข้อ 1):</b> กรณีต้นทางและปลายทางอยู่ใน<b>กลุ่มพื้นที่เดียวกัน</b> (ตั้งค่ารหัส ปณ. ต้นทางในเมนูตั้งค่า) จะ<b>ไม่เรียกเก็บ</b>ค่าบริการพื้นที่พิเศษ (0 บาท)<br>
+                        <b>🏖️ พื้นที่ท่องเที่ยวพิเศษ (6):</b> 83000, 83100, 83110, 83120, 83130, 83150<br>
+                        <b>🏝️ พื้นที่เกาะ ทั้งรหัส (11):</b> 20120, 23170, 81150, 81210, 82160, 84140, 84310, 84320, 84330, 84280, 84360<br>
+                        <b>🏝️ พื้นที่เกาะ บางส่วน (12):</b> 20150, 21160, 23000, 23120, 81130, 82000, 84220, 85000, 91000, 91110, 92110, 92120<br>
+                        <b>⛰️ พื้นที่ห่างไกล (52):</b> เชียงใหม่ (50250, 50310, 50350), น่าน (55130, 55220), เชียงราย (57170, 57180, 57260, 57310, 57340), แม่ฮ่องสอน (58000–58150), ตาก (63150, 63170), กาญจนบุรี (71180, 71240), ปัตตานี (94000–94230), ยะลา (95000–95170), นราธิวาส (96000–96220)
+                    </div>
+
+                    <div style="background: #f1f5f9; border: 1px dashed #94a3b8; border-radius: 8px; padding: 10px; font-size: 0.78rem; color: #475569; line-height: 1.5;">
+                        <b>📚 ข้อมูลอ้างอิงหลักเกณฑ์เดิม (ก่อน 1 มกราคม 2570):</b><br>
+                        เดิมคิดค่าบริการพื้นที่ห่างไกล/พื้นที่เกาะเหมาจ่ายอัตราเดียว <b>+20 บาท/ชิ้น</b> ทั้งกลุ่มอัตราปกติและอัตราพิเศษ (Package A1–A12) — เมื่อถึงวันที่ 1 ม.ค. 2570 ระบบจะปิดการคำนวณด้วยหลักเกณฑ์เดิมโดยอัตโนมัติ และเก็บส่วนนี้ไว้เป็นข้อมูลอ้างอิงเท่านั้น
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -1408,6 +1465,17 @@
             <div class="form-group" style="margin-bottom: 1rem; flex-direction: row; align-items: center; gap: 10px; background: #f0f9ff; padding: 10px; border-radius: 8px; border: 1px solid #bae6fd;">
                 <input type="checkbox" id="set-exclude-island-eco" style="width: 20px; height: 20px;">
                 <label for="set-exclude-island-eco" style="color: #0369a1; margin: 0; cursor: pointer;">🏝️ ยกเว้นค่าพื้นที่เกาะ สำหรับ eCo-Post</label>
+            </div>
+
+            <!-- Special Area 2570 Rule Preview / Status Box -->
+            <div style="margin-bottom: 1rem; background: #eff6ff; padding: 10px 12px; border-radius: 8px; border: 1px solid #93c5fd;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="set-preview-special-area-2570" style="width: 20px; height: 20px; flex-shrink: 0;">
+                    <label for="set-preview-special-area-2570" style="color: #1e40af; margin: 0; cursor: pointer; font-weight: 700; font-size: 0.85rem;">🧪 ทดลองใช้เกณฑ์พื้นที่พิเศษ 2570 ล่วงหน้า (มีผลจริง 1 ม.ค. 2570)</label>
+                </div>
+                <div id="special-area-rule-status" style="margin-top: 6px; font-size: 0.75rem; color: #1e3a8a; line-height: 1.4;">
+                    สถานะปัจจุบัน: ใช้เกณฑ์เดิม (+20฿ ทุกพื้นที่) • เมื่อถึง 1 ม.ค. 2570 ระบบจะเปิดใช้เกณฑ์ใหม่และปิดเกณฑ์เดิมอัตโนมัติ
+                </div>
             </div>
 
             <!-- Show Post Family on Print Toggle (Default: ON when filled) -->
