@@ -3750,7 +3750,7 @@ window.toggleAllService = (type) => {
     } else {
         // Mode: Unselect (Smart Logic v5.0.6)
         if (bulkBackup[type]) {
-            if (confirm(`⚠️ คุณต้องการยกเลิกการเลือกบริการเสริมนี้ในทุกรายการของหมวด ${currentServiceTab} จริงๆ ใช่หรือไม่?\n\n(กด 'ยกเลิก/Cancel' เพื่อคืนค่าที่คุณเคยเลือกไว้ก่อนหน้า)`)) {
+            if (confirm(`ยกเลิกบริการเสริมทั้งหมดในหมวด ${currentServiceTab}? (กดยกเลิกเพื่อคืนค่าเดิม)`)) {
                 // User said OK -> Clear All
                 currentItems.forEach(s => {
                     if (!s.options) s.options = {};
@@ -3777,7 +3777,7 @@ window.toggleAllService = (type) => {
             }
         } else {
             // No backup exists (e.g. they uncheck a state that was already empty or manually filled)
-            if (confirm(`⚠️ คุณต้องการยกเลิกการเลือกบริการเสริมนี้ในทุกรายการของหมวด ${currentServiceTab} จริงๆ ใช่หรือไม่?`)) {
+            if (confirm(`ยกเลิกบริการเสริมทั้งหมดในหมวด ${currentServiceTab}?`)) {
                 currentItems.forEach(s => {
                     if (!s.options) s.options = {};
                     if (type === 'ar') s.options.ar = false;
@@ -3788,6 +3788,34 @@ window.toggleAllService = (type) => {
             } else {
                 headerCheck.checked = true;
                 return;
+            }
+        }
+    }
+
+    // Auto re-number tracking numbers when toggling AR (EMS) or AR-Track (REG) for all items
+    const needsStepRerun = (type === 'ar' && currentServiceTab === 'EMS') || (type === 'ar-track' && currentServiceTab === 'REG');
+    if (needsStepRerun && currentItems.length > 1) {
+        const firstParsed = parseTracking(currentItems[0].trackingFormatted);
+        if (firstParsed && firstParsed.prefix && !isNaN(firstParsed.num)) {
+            const allOn = currentItems.every(s => type === 'ar' ? s.options?.ar : s.options?.arTracking);
+            const allOff = currentItems.every(s => type === 'ar' ? !s.options?.ar : !s.options?.arTracking);
+            if (allOn || allOff) {
+                const newStep = allOn ? 2 : 1;
+                const msg = allOn
+                    ? `รันเลขที่สิ่งของใหม่แบบเว้นคู่ (+2) สำหรับตอบรับทั้งหมดเลยไหม?`
+                    : `รันเลขที่สิ่งของใหม่แบบเรียงปกติ (+1) ทั้งหมดเลยไหม?`;
+                if (confirm(msg)) {
+                    let cur = firstParsed.num;
+                    currentItems.forEach((s) => {
+                        const dStr = cur.toString().padStart(8, '0');
+                        const cd = calculateCheckDigit(dStr);
+                        s.trackingFormatted = formatTrackingNumber(firstParsed.prefix, dStr, cd);
+                        cur += newStep;
+                    });
+                    const nextStr = cur.toString().padStart(8, '0');
+                    if (digitsInput) digitsInput.value = nextStr;
+                    if (num8StartInput) num8StartInput.value = nextStr;
+                }
             }
         }
     }
