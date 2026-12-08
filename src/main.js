@@ -1782,7 +1782,7 @@ function renderCarryForwardAccountingBox(cfInfo, { showCount = true } = {}) {
             <div style="font-size: 9.5pt; color: #334155; font-weight: 600;">
                 ${showCount ? `จำนวนรวมชุดนี้: ${(cfInfo.totalCount || 0).toLocaleString()} ชิ้น` : ''}
             </div>
-            <table style="border-collapse: collapse; font-size: 9pt; color: #1e293b; border: 1px solid #cbd5e1; background: #fafafa; min-width: 245px;">
+            <table style="width: 260px !important; flex: none; border-collapse: collapse; font-size: 9pt; color: #1e293b; border: 1px solid #cbd5e1; background: #fafafa;">
                 <tr>
                     <td style="padding: 3px 10px; color: #475569; border-bottom: 1px solid #e2e8f0; text-align: left;">ยอดยกมา</td>
                     <td style="padding: 3px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; border-bottom: 1px solid #e2e8f0; white-space: nowrap;">${formatAccountingAmount(cfInfo.broughtForward)} บาท</td>
@@ -1803,10 +1803,10 @@ function renderCarryForwardAccountingBox(cfInfo, { showCount = true } = {}) {
 function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryForwardInfo = null) {
     const ITEMS_PER_PAGE = parseInt(settings.itemsPerPage, 10) || 25;
     const rowStyleMap = {
-        20: { rowH: '28px', fontSize: '11.5pt', noteFont: '8.5pt' },
-        25: { rowH: '24px', fontSize: '11pt',   noteFont: '8pt' },
-        30: { rowH: '20px', fontSize: '10pt',   noteFont: '7.5pt' },
-        35: { rowH: '17.5px', fontSize: '9.2pt', noteFont: '7pt' }
+        20: { rowH: '28px',   fontSize: '11.5pt', noteFont: '8.5pt', sigTop: '15px', sigGap: '28px' },
+        25: { rowH: '24px',   fontSize: '11pt',   noteFont: '8pt',   sigTop: '15px', sigGap: '28px' },
+        30: { rowH: '20px',   fontSize: '10pt',   noteFont: '7.5pt', sigTop: '10px', sigGap: '24px' },
+        35: { rowH: '16.2px', fontSize: '9.2pt',  noteFont: '7pt',   sigTop: '6px',  sigGap: '18px' }
     };
     const layoutCfg = rowStyleMap[ITEMS_PER_PAGE] || rowStyleMap[25];
     const totalPages = Math.ceil(itemsToPrint.length / ITEMS_PER_PAGE) || 1;
@@ -1972,19 +1972,19 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
                     const shouldShowOnThisPage = (cfPos === 'first' && p === 0) || (cfPos === 'last' && p === totalPages - 1);
                     return shouldShowOnThisPage ? renderCarryForwardAccountingBox(carryForwardInfo, { showCount: true }) : '';
                 })()}
-                <div style="display: flex; justify-content: space-between; margin-top: 15px; font-size: 9pt; page-break-inside: avoid;">
-                    <div style="width: 32%; text-align: center; border: 1px solid #eee; padding: 4px; border-radius: 4px;">
-                        <div style="font-weight: bold; margin-bottom: 28px;">รับผิดชอบฝากส่ง</div>
+                <div style="display: flex; justify-content: space-between; margin-top: ${layoutCfg.sigTop}; font-size: 9pt; page-break-inside: avoid;">
+                    <div style="width: 32%; text-align: center; border: 1px solid #cbd5e1; padding: 4px; border-radius: 4px;">
+                        <div style="font-weight: bold; margin-bottom: ${layoutCfg.sigGap};">รับผิดชอบฝากส่ง</div>
                         <div style="margin-bottom: 3px;">.........................................</div>
                         <div>( ${settings.showSignatureNames ? (settings.responsibleName || '..............................') : '..............................'} )</div>
                     </div>
-                    <div style="width: 32%; text-align: center; border: 1px solid #eee; padding: 4px; border-radius: 4px;">
-                        <div style="font-weight: bold; margin-bottom: 28px;">ผู้นำส่ง</div>
+                    <div style="width: 32%; text-align: center; border: 1px solid #cbd5e1; padding: 4px; border-radius: 4px;">
+                        <div style="font-weight: bold; margin-bottom: ${layoutCfg.sigGap};">ผู้นำส่ง</div>
                         <div style="margin-bottom: 3px;">.........................................</div>
                         <div>( ${settings.senderName || '..............................'} )</div>
                     </div>
-                    <div style="width: 32%; text-align: center; border: 1px solid #eee; padding: 4px; border-radius: 4px;">
-                        <div style="font-weight: bold; margin-bottom: 28px;">เจ้าหน้าที่รับฝาก</div>
+                    <div style="width: 32%; text-align: center; border: 1px solid #cbd5e1; padding: 4px; border-radius: 4px;">
+                        <div style="font-weight: bold; margin-bottom: ${layoutCfg.sigGap};">เจ้าหน้าที่รับฝาก</div>
                         <div style="margin-bottom: 3px;">.........................................</div>
                         <div style="font-weight: bold; font-size: 10pt;">${(settings.postOffice && settings.postOffice.trim()) ? settings.postOffice : 'ไปรษณีย์กลาง 10501'}</div>
                     </div>
