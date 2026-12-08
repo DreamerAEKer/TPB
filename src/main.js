@@ -4854,16 +4854,58 @@ document.getElementById('export-data-btn').onclick = async () => {
         data: data
     };
 
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ThaiPost_Backup_${new Date().toISOString().substring(0,10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    alert('ส่งออกข้อมูลสำเร็จ! โปรดเก็บไฟล์นี้ไว้ในที่ปลอดภัย');
+    const jsonContent = JSON.stringify(backup, null, 2);
+    const defaultName = `ThaiPost_Backup_${CURRENT_ORG_ID ? CURRENT_ORG_ID + '_' : ''}${new Date().toISOString().substring(0, 10)}.json`;
+    let savedFileName = defaultName;
+
+    if (typeof window.showSaveFilePicker === 'function') {
+        try {
+            const handle = await window.showSaveFilePicker({
+                id: 'tpb-backup-folder',
+                suggestedName: defaultName,
+                types: [{
+                    description: 'TPB Backup File (.json)',
+                    accept: { 'application/json': ['.json'] }
+                }]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonContent);
+            await writable.close();
+            savedFileName = handle.name || defaultName;
+        } catch (err) {
+            if (err && err.name === 'AbortError') return; // User cancelled Save As dialog
+            console.warn('showSaveFilePicker fallback:', err);
+            const blob = new Blob([jsonContent], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = defaultName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    } else {
+        const blob = new Blob([jsonContent], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = defaultName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        if (!settings.backupLocationNote) settings.backupLocationNote = 'โฟลเดอร์ Downloads ของเครื่อง';
+    }
+
+    settings.lastBackupAt = Date.now();
+    settings.lastBackupFileName = savedFileName;
+    await saveToDB('settings', settings);
+    const bannerEl = document.getElementById('backup-reminder-banner');
+    if (bannerEl) bannerEl.style.display = 'none';
+    if (typeof window.refreshLastBackupInfoUI === 'function') window.refreshLastBackupInfoUI();
+
+    alert(`✅ สำรองข้อมูลสำเร็จ!\n\n📄 ชื่อไฟล์: ${savedFileName}${settings.backupLocationNote ? `\n📁 ตำแหน่งที่บันทึกไว้: ${settings.backupLocationNote}` : ''}\n\n(ระบบจะจำโฟลเดอร์ล่าสุดให้สำหรับการสำรองครั้งถัดไป)`);
 };
 
 document.getElementById('import-data-btn').onclick = () => {
@@ -8577,22 +8619,28 @@ if (exportManifestExcelBtn) {
     const copySetupLinkBtn = document.getElementById('copy-setup-link-btn');
     const lastBackupInfo = document.getElementById('last-backup-info');
 
+    const backupLocInput = document.getElementById('set-backup-location-note');
+
     function updateLastBackupText() {
+        if (backupLocInput && document.activeElement !== backupLocInput) {
+            backupLocInput.value = settings.backupLocationNote || '';
+        }
         if (!lastBackupInfo) return;
         if (settings && settings.lastBackupAt) {
             const dStr = new Date(settings.lastBackupAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
-            lastBackupInfo.textContent = `✅ สำรองข้อมูลล่าสุดเมื่อ: ${dStr}`;
+            const fName = settings.lastBackupFileName || '-';
+            const loc = settings.backupLocationNote || 'โฟลเดอร์ที่เลือกตอนบันทึก (หรือ Downloads)';
+            lastBackupInfo.innerHTML = `✅ <b>สำรองล่าสุด:</b> ${dStr}<br>📄 <b>ไฟล์ล่าสุด:</b> ${fName}<br>📁 <b>ตำแหน่งที่เก็บ:</b> ${loc}`;
         } else {
-            lastBackupInfo.textContent = `ℹ️ ยังไม่เคยสำรองข้อมูลบนเครื่องนี้`;
+            lastBackupInfo.innerHTML = `ℹ️ ยังไม่เคยสำรองข้อมูลบนเครื่องนี้`;
         }
     }
+    window.refreshLastBackupInfoUI = updateLastBackupText;
 
-    // Track backup timestamp whenever user exports JSON backup
-    if (exportDataBtn) {
-        exportDataBtn.addEventListener('click', async () => {
-            settings.lastBackupAt = Date.now();
+    if (backupLocInput) {
+        backupLocInput.addEventListener('input', async () => {
+            settings.backupLocationNote = backupLocInput.value.trim();
             await saveToDB('settings', settings);
-            if (banner) banner.style.display = 'none';
             updateLastBackupText();
         });
     }
