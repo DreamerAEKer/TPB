@@ -1733,15 +1733,16 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
     const paymentType = settings.paymentType || 'เงินสด';
     const postOffice = settings.postOffice || 'ไปรษณีย์กลาง 10501';
 
+    const showPostFam = settings.showPostFamily !== false;
     if (paymentType === 'เงินสด') {
-        const thp = settings.cashThp ? settings.cashThp.trim().toUpperCase() : '................';
+        const thp = settings.cashThp ? settings.cashThp.trim().toUpperCase() : '';
         const name = settings.cashMemberName ? settings.cashMemberName.trim() : '';
-        licenseHeaderHtml = `<span style="font-weight: bold; font-size: 11.5pt;">${postOffice}</span> &nbsp;|&nbsp; สมาชิก Post Family: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}`;
+        licenseHeaderHtml = `<span style="font-weight: bold; font-size: 11.5pt;">${postOffice}</span>${(showPostFam && thp) ? ` &nbsp;|&nbsp; สมาชิก Post Family: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}` : ''}`;
     } else if (paymentType === 'เงินเชื่อ') {
         const lic = settings.creditLicense ? settings.creditLicense.trim() : 'พ. ...... / 2569';
         const thp = settings.creditThp ? settings.creditThp.trim().toUpperCase() : '';
         const name = settings.creditMemberName ? settings.creditMemberName.trim() : '';
-        licenseHeaderHtml = `<span style="font-weight: bold; font-size: 11.5pt;">${postOffice}</span> &nbsp;|&nbsp; ใบอนุญาตพิเศษที่ <b>${lic}</b>${thp ? ` &nbsp;|&nbsp; THP: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}` : ''}`;
+        licenseHeaderHtml = `<span style="font-weight: bold; font-size: 11.5pt;">${postOffice}</span> &nbsp;|&nbsp; ใบอนุญาตพิเศษที่ <b>${lic}</b>${(showPostFam && thp) ? ` &nbsp;|&nbsp; THP: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}` : ''}`;
     } else if (paymentType === 'เครื่องประทับไปรษณียากร') {
         const lic = settings.meterLicense ? settings.meterLicense.trim() : 'พ. ...... / 2569';
         const num = settings.meterNumber ? settings.meterNumber.trim().toUpperCase() : '............';
@@ -2147,13 +2148,13 @@ function generateSummarySheet(items, titleSuffix, copies = 1) {
     const paymentType = settings.paymentType || 'เงินสด';
     const postOffice = settings.postOffice || 'ไปรษณีย์กลาง 10501';
 
+    const showPostFamSum = settings.showPostFamily !== false;
     if (paymentType === 'เงินสด') {
-        const thp = settings.cashThp ? settings.cashThp.trim().toUpperCase() : '................';
+        const thp = settings.cashThp ? settings.cashThp.trim().toUpperCase() : '';
         const name = settings.cashMemberName ? settings.cashMemberName.trim() : '';
         licenseSummaryHtml = `
             <span style="font-weight: bold; font-size: 12pt;">${postOffice}</span>
-            <span>สมาชิก Post Family: <b>${thp}</b></span>
-            ${name ? `<span>ชื่อสมาชิก: <b>${name}</b></span>` : ''}
+            ${(showPostFamSum && thp) ? `<span>สมาชิก Post Family: <b>${thp}</b></span>${name ? `<span>ชื่อสมาชิก: <b>${name}</b></span>` : ''}` : ''}
         `;
     } else if (paymentType === 'เงินเชื่อ') {
         const lic = settings.creditLicense ? settings.creditLicense.trim() : 'พ. ...... / 2569';
@@ -2162,7 +2163,7 @@ function generateSummarySheet(items, titleSuffix, copies = 1) {
         licenseSummaryHtml = `
             <span style="font-weight: bold; font-size: 12pt;">${postOffice}</span>
             <span>ใบอนุญาตพิเศษที่ <b>${lic}</b></span>
-            ${thp ? `<span>THP: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}</span>` : ''}
+            ${(showPostFamSum && thp) ? `<span>THP: <b>${thp}</b>${name ? ` (<b>${name}</b>)` : ''}</span>` : ''}
         `;
     } else if (paymentType === 'เครื่องประทับไปรษณียากร') {
         const lic = settings.meterLicense ? settings.meterLicense.trim() : 'พ. ...... / 2569';
@@ -3911,6 +3912,8 @@ function populateSettingsUI() {
     document.getElementById('set-exclude-island-ems').checked = settings.excludeIslandEMS || false;
     document.getElementById('set-exclude-island-eco').checked = settings.excludeIslandEco || false;
     const cfChk = document.getElementById('set-show-carry-forward');
+    const pfChk = document.getElementById('set-show-post-family');
+    if (pfChk) pfChk.checked = (settings.showPostFamily !== false);
     const cfFields = document.getElementById('carry-forward-fields');
     const cfInit = document.getElementById('set-carry-forward-initial');
     if (cfChk) {
@@ -4530,6 +4533,8 @@ saveSettingsBtn.onclick = async () => {
     settings.excludeIslandEMS = document.getElementById('set-exclude-island-ems').checked;
     settings.excludeIslandEco = document.getElementById('set-exclude-island-eco').checked;
     const cfChkSave = document.getElementById('set-show-carry-forward');
+    const pfChkSave = document.getElementById('set-show-post-family');
+    if (pfChkSave) settings.showPostFamily = pfChkSave.checked;
     const cfInitSave = document.getElementById('set-carry-forward-initial');
     if (cfChkSave) settings.showCarryForward = cfChkSave.checked;
     if (cfInitSave) settings.carryForwardInitial = parseFloat(cfInitSave.value) || 0;
@@ -8681,4 +8686,47 @@ if (exportManifestExcelBtn) {
             console.warn('Backup reminder / Magic setup check skipped:', err);
         }
     }, 1500);
+})();
+
+// --- 📅 PROMINENT DASHBOARD QUICK DATE / ROUND / COMPANY BAR SYNC (v8.7.0) ---
+(function initDashboardQuickMetaBar() {
+    const qDate = document.getElementById('quick-date-input');
+    const qSession = document.getElementById('quick-session-input');
+    const qBadge = document.getElementById('quick-company-payment-badge');
+    const setDateEl = document.getElementById('set-date');
+    const setSessionEl = document.getElementById('set-session');
+    const saveSettingsBtn = document.getElementById('save-settings-btn');
+
+    function syncQuickMetaUI() {
+        if (qDate && document.activeElement !== qDate) qDate.value = settings.date || '';
+        if (qSession && document.activeElement !== qSession) qSession.value = settings.session || '';
+        if (qBadge) {
+            const comp = settings.company ? settings.company.trim() : 'ยังไม่ระบุบริษัท';
+            const pay = settings.paymentType || 'เงินสด';
+            const payIcon = pay === 'เงินเชื่อ' ? '💳' : (pay === 'เครื่องประทับไปรษณียากร' ? '📠' : '💵');
+            qBadge.innerHTML = `<span>🏢 ${comp}</span><span style="color:#cbd5e1;">|</span><span style="color:#0369a1;">${payIcon} ${pay}</span>`;
+        }
+    }
+
+    if (qDate) {
+        qDate.addEventListener('input', async () => {
+            settings.date = qDate.value;
+            if (setDateEl) setDateEl.value = qDate.value;
+            await saveToDB('settings', settings);
+        });
+    }
+    if (qSession) {
+        qSession.addEventListener('input', async () => {
+            settings.session = qSession.value;
+            if (setSessionEl) setSessionEl.value = qSession.value;
+            await saveToDB('settings', settings);
+        });
+    }
+    if (saveSettingsBtn) {
+        saveSettingsBtn.addEventListener('click', () => setTimeout(syncQuickMetaUI, 150));
+    }
+
+    // Initial sync after DB loads
+    setTimeout(syncQuickMetaUI, 800);
+    setTimeout(syncQuickMetaUI, 1800);
 })();
