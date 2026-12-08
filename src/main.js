@@ -8344,3 +8344,170 @@ window.showSequencePrompt = function(message, onConfirm) {
         }
     });
 })();
+
+// --- 📊 EXPORT CURRENT MANIFEST & SUMMARY TO EXCEL (.xlsx) WITH LIVE FORMULAS (v8.3.0) ---
+async function exportCurrentManifestToExcel() {
+    if (!shipments || shipments.length === 0) {
+        alert('⚠️ ไม่มีรายการพัสดุในหน้าจอสำหรับส่งออกเป็น Excel ครับ');
+        return;
+    }
+
+    try {
+        if (loadingOverlay) {
+            const tEl = loadingOverlay.querySelector('div:nth-of-type(2)');
+            const dEl = loadingOverlay.querySelector('div:nth-of-type(3)');
+            if (tEl) tEl.textContent = 'กำลังสร้างไฟล์ Excel ใบนำส่งและใบสรุป...';
+            if (dEl) dEl.textContent = 'จัดเตรียมชีต ใบสรุป และ ใบนำส่ง พร้อมสูตรคำนวณอัตโนมัติ';
+            loadingOverlay.style.display = 'flex';
+        }
+
+        const ExcelJS = await loadExcelJS();
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Thai Post Bill (TPB)';
+        wb.created = new Date();
+
+        const todayStr = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+        const companyName = settings.company || 'ไม่ระบุชื่อบริษัท';
+        const paymentType = settings.paymentType || 'เงินสด';
+
+        // ===== SHEET 1: ใบสรุป =====
+        const wsSum = wb.addWorksheet('ใบสรุป');
+        wsSum.columns = [
+            { width: 32 },
+            { width: 16 },
+            { width: 20 }
+        ];
+
+        wsSum.mergeCells('A1:C1');
+        wsSum.getCell('A1').value = `ใบสรุปรายการฝากส่งไปรษณีย์ภัณฑ์ — ${companyName}`;
+        wsSum.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+        wsSum.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
+        wsSum.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+        wsSum.getRow(1).height = 28;
+
+        wsSum.mergeCells('A2:C2');
+        wsSum.getCell('A2').value = `วันที่: ${todayStr} | ประเภทการชำระ: ${paymentType}`;
+        wsSum.getCell('A2').alignment = { horizontal: 'center' };
+        wsSum.getCell('A2').font = { size: 10, color: { argb: 'FF475569' } };
+
+        const sumHeader = wsSum.addRow(['ประเภทบริการ', 'จำนวน (ชิ้น)', 'ค่าบริการรวม (บาท)']);
+        sumHeader.font = { bold: true };
+        sumHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        sumHeader.alignment = { horizontal: 'center' };
+
+        const svcGroups = [
+            { key: 'EMS',    label: 'EMS (ด่วนพิเศษ)' },
+            { key: 'REG',    label: 'ลงทะเบียน (Registered)' },
+            { key: 'ECO',    label: 'eCo-Post' },
+            { key: 'PARCEL', label: 'พัสดุไปรษณีย์' },
+            { key: 'CUSTOM', label: 'บริการอื่นๆ' }
+        ];
+
+        const startSumRow = 4;
+        svcGroups.forEach(g => {
+            const items = shipments.filter(s => (s.serviceType || 'EMS') === g.key);
+            const cnt = items.length;
+            const fee = items.reduce((acc, it) => acc + (parseFloat(it.fee) || 0), 0);
+            const r = wsSum.addRow([g.label, cnt, fee]);
+            r.getCell(2).numFmt = '#,##0';
+            r.getCell(3).numFmt = '#,##0.00';
+        });
+        const endSumRow = startSumRow + svcGroups.length - 1;
+
+        const totalRow = wsSum.addRow([
+            'รวมทั้งสิ้น',
+            { formula: `SUM(B${startSumRow}:B${endSumRow})` },
+            { formula: `SUM(C${startSumRow}:C${endSumRow})` }
+        ]);
+        totalRow.font = { bold: true, size: 11 };
+        totalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+        totalRow.getCell(2).numFmt = '#,##0';
+        totalRow.getCell(3).numFmt = '#,##0.00';
+
+        // Optional Carry-Forward block on ใบสรุป
+        if (settings.showCarryForward) {
+            const cf = await computeCarryForwardForCurrentBatch(shipments, editingArchiveId);
+            wsSum.addRow([]);
+            const cfTitle = wsSum.addRow(['สรุปยอดสะสมประจำเดือน (ยกมา / ฝากส่งครั้งนี้ / รวมยกไป)', '', '']);
+            cfTitle.font = { bold: true, color: { argb: 'FF854D0E' } };
+            const rBf = wsSum.addRow(['ยอดยกมา', '', cf.broughtForward]);
+            const rCur = wsSum.addRow(['ฝากส่งครั้งนี้', '', { formula: `C${endSumRow + 1}` }]);
+            const rTot = wsSum.addRow(['รวม / ยกไป', '', { formula: `C${rBf.number}+C${rCur.number}` }]);
+            rTot.font = { bold: true, color: { argb: 'FF166534' } };
+            [rBf, rCur, rTot].forEach(r => { r.getCell(3).numFmt = '#,##0.00'; });
+        }
+
+        // ===== SHEET 2: ใบนำส่ง =====
+        const wsMan = wb.addWorksheet('ใบนำส่ง');
+        wsMan.columns = [
+            { header: 'ลำดับ', key: 'no', width: 8 },
+            { header: 'บริการ', key: 'service', width: 14 },
+            { header: 'ผู้รับ', key: 'recipient', width: 28 },
+            { header: 'ปลายทาง', key: 'destination', width: 18 },
+            { header: 'เลขที่สิ่งของ 13 หลัก', key: 'tracking', width: 22 },
+            { header: 'น้ำหนัก (กรัม)', key: 'weight', width: 15 },
+            { header: 'ค่าบริการ (บาท)', key: 'fee', width: 16 },
+            { header: 'หมายเหตุ', key: 'remarks', width: 24 }
+        ];
+
+        const manHeader = wsMan.getRow(1);
+        manHeader.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        manHeader.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+        manHeader.alignment = { vertical: 'middle', horizontal: 'center' };
+        manHeader.height = 24;
+
+        shipments.forEach((s, i) => {
+            const r = wsMan.addRow({
+                no: i + 1,
+                service: s.serviceType || 'EMS',
+                recipient: s.recipient || '',
+                destination: s.destination || '',
+                tracking: s.trackingFormatted || '',
+                weight: parseFloat(s.weight) || 0,
+                fee: parseFloat(s.fee) || 0,
+                remarks: s.remarks || ''
+            });
+            r.getCell(1).alignment = { horizontal: 'center' };
+            r.getCell(4).alignment = { horizontal: 'center' };
+            r.getCell(5).alignment = { horizontal: 'center' };
+            r.getCell(6).numFmt = '#,##0';
+            r.getCell(7).numFmt = '#,##0.00';
+        });
+
+        const lastManRow = shipments.length + 1;
+        const manTotal = wsMan.addRow({
+            no: '',
+            service: '',
+            recipient: 'รวมทั้งสิ้น',
+            destination: `${shipments.length} ชิ้น`,
+            tracking: '',
+            weight: { formula: `SUM(F2:F${lastManRow})` },
+            fee: { formula: `SUM(G2:G${lastManRow})` },
+            remarks: ''
+        });
+        manTotal.font = { bold: true };
+        manTotal.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        manTotal.getCell(6).numFmt = '#,##0';
+        manTotal.getCell(7).numFmt = '#,##0.00';
+
+        // Trigger download
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const link = document.createElement('a');
+        const dateTag = new Date().toISOString().split('T')[0];
+        link.href = URL.createObjectURL(blob);
+        link.download = `TPB_ใบนำส่ง_${dateTag}.xlsx`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+    } catch (err) {
+        console.error(err);
+        alert('❌ ไม่สามารถสร้างไฟล์ Excel ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตครับ');
+    } finally {
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+    }
+}
+
+const exportManifestExcelBtn = document.getElementById('export-manifest-excel-btn');
+if (exportManifestExcelBtn) {
+    exportManifestExcelBtn.onclick = exportCurrentManifestToExcel;
+}
