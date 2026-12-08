@@ -86,7 +86,7 @@
             </button>
             <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: center; line-height: 1.2;">
                 <div id="mraek-secret-trigger" style="font-size: 0.85rem; color: #64748b; font-weight: 600; opacity: 0.4; user-select: none;">&copy; MrAEK</div>
-                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.5.0</div>
+                <div id="app-version-trigger" style="font-size: 0.65rem; color: #64748b; opacity: 0.9; font-family: monospace; cursor: pointer; user-select: none;" title="ดับเบิลคลิกเพื่อเปิดหน้าต่างตั้งค่าขั้นสูง">v8.6.0</div>
             </div>
         </div>
     </div>
@@ -320,7 +320,7 @@
         </aside>
 
         <main class="main-content">
-            <!-- Auto-Backup Reminder Banner (v8.5.0) -->
+            <!-- Auto-Backup Reminder Banner (v8.6.0) -->
             <div id="backup-reminder-banner" style="display: none; background: linear-gradient(90deg, #fefce8 0%, #fef9c3 100%); border: 1.5px solid #facc15; border-radius: 10px; padding: 8px 14px; margin-bottom: 10px; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; color: #854d0e; box-shadow: 0 2px 6px rgba(250,204,21,0.18);">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span style="font-size: 1.1rem;">⚠️</span>
@@ -806,7 +806,7 @@
         </div>
     </div>
 
-    <!-- 🤖 Smart Excel / Google Sheet Import Mapper Modal (v8.5.0) -->
+    <!-- 🤖 Smart Excel / Google Sheet Import Mapper Modal (v8.6.0) -->
     <div id="smart-import-modal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 1080; justify-content: center; align-items: center; backdrop-filter: blur(4px);">
         <div style="background: white; padding: 1.5rem; border-radius: 16px; width: 920px; max-width: 96%; max-height: 92vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 1rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f5f9; padding-bottom: 0.6rem;">
@@ -862,6 +862,7 @@
                 <button type="button" class="guide-tab active" data-guide="domestic" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid var(--primary-color); color: var(--primary-color); cursor: pointer; transition: all 0.2s;">🇹🇭 ส่งในประเทศ</button>
                 <button type="button" class="guide-tab" data-guide="ems-tariff" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📈 อัตราค่าส่ง EMS</button>
                 <button type="button" class="guide-tab" data-guide="tariff" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📄 ตารางค่าส่งลงทะเบียน/พัสดุ</button>
+                <button type="button" class="guide-tab" data-guide="ar-ins" style="padding: 10px 16px; border: none; background: none; font-weight: bold; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; transition: all 0.2s;">📩 ตอบรับ (AR) &amp; รับประกัน</button>
             </div>
 
             <!-- Modal Contents -->
@@ -1082,6 +1083,106 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- AR & EMS Insured Practical Guide (Postal Directive B.E. 2566) -->
+                <div id="guide-sec-ar-ins" class="guide-section" style="display: none;">
+                    <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.8rem; color: #166534;">
+                        📘 <b>อ้างอิงหลักเกณฑ์จาก:</b> <i>ไปรษณียนิเทศ พ.ศ. ๒๕๖๖</i> (ประกาศคณะกรรมการกิจการไปรษณีย์ มีผลบังคับใช้ตั้งแต่วันที่ 1 ก.ค. 2566)
+                    </div>
+
+                    <!-- Section 1: ใบตอบรับ (AR) -->
+                    <div style="border: 1.5px solid #bae6fd; border-radius: 10px; padding: 14px; margin-bottom: 16px; background: #f8fafc;">
+                        <h3 style="margin: 0 0 8px 0; color: #0369a1; font-size: 1rem;">📩 1. การปฏิบัติสำหรับบริการไปรษณีย์ตอบรับ (AR) — ข้อ ๑๐๑–๑๐๒</h3>
+                        <p style="margin: 0 0 10px 0; font-size: 0.8rem; color: #334155; line-height: 1.5;">
+                            <b>นิยาม (ข้อ ๑๐๑):</b> บริการแจ้งให้ผู้ฝากส่งทราบว่าได้นำจ่ายสิ่งของแก่ผู้รับแล้วเมื่อใดและผู้ใดเป็นผู้ลงนามรับ โดยใช้ <b>ใบตอบรับที่แนบติดไปกับสิ่งของ</b> (หรือใบตอบรับอิเล็กทรอนิกส์) เพื่อให้ผู้รับหรือผู้แทนลงนามพร้อมวัน เดือน ปี แล้วส่งคืนผู้ฝากส่ง
+                        </p>
+
+                        <!-- Visual SVG Diagram: 3-Baht AR vs 8-Baht AR Tracking -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px;">
+                            <!-- Diagram A: 3-Baht AR -->
+                            <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px;">
+                                <div style="font-weight: bold; font-size: 0.82rem; color: #0f766e; margin-bottom: 6px;">✅ ใบตอบรับธรรมดา (3 บาท) — ติดด้านหลังซอง</div>
+                                <svg viewBox="0 0 320 145" style="width: 100%; height: auto; display: block; border-radius: 6px; background: #f1f5f9;">
+                                    <!-- Back of Envelope -->
+                                    <rect x="12" y="10" width="296" height="125" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+                                    <polyline points="12,10 160,68 308,10" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,3"/>
+                                    <text x="20" y="25" font-size="9" fill="#64748b">ด้านหลังซอง (ฝาผนึก)</text>
+                                    <!-- AR Card attached on back -->
+                                    <rect x="65" y="34" width="190" height="88" rx="4" fill="#fef08a" stroke="#ca8a04" stroke-width="1.8"/>
+                                    <text x="160" y="49" font-size="9.5" font-weight="bold" text-anchor="middle" fill="#854d0e">ใบตอบรับ (AR 3 บาท)</text>
+                                    <!-- Date stamp circle -->
+                                    <circle cx="232" cy="54" r="14" fill="none" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="2,1"/>
+                                    <text x="232" y="57" font-size="7" text-anchor="middle" fill="#dc2626" font-weight="bold">ตราประจำวัน</text>
+                                    <!-- Sender return address lines -->
+                                    <text x="76" y="68" font-size="8.5" fill="#1e293b">หันด้านที่มีช่องตีตราประจำวัน</text>
+                                    <text x="76" y="80" font-size="8.5" fill="#1e293b">และจ่าหน้าส่งคืนผู้ฝากส่ง ออกด้านนอก</text>
+                                    <rect x="76" y="90" width="168" height="22" rx="3" fill="#fee2e2" stroke="#ef4444" stroke-width="1"/>
+                                    <text x="160" y="104" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#b91c1c">🚫 ไม่ต้องผนึกสติ๊กเกอร์บาร์โค้ดบนใบตอบรับ</text>
+                                </svg>
+                                <ul style="margin: 8px 0 0 16px; padding: 0; font-size: 0.76rem; color: #334155; line-height: 1.45;">
+                                    <li>แนบติด <b>ด้านหลังซอง</b> ให้มั่นคง (ไม่หลุดง่ายระหว่างขนส่ง)</li>
+                                    <li><b>หันด้านที่มีช่องตีตราประจำวัน</b> และจ่าหน้าส่งคืนผู้ฝากส่งออกด้านนอก</li>
+                                    <li><b>ไม่มีการผนึกสติ๊กเกอร์เลขที่ 13 หลัก</b> บนใบตอบรับ (เขียนเลขที่อ้างอิงให้ตรงกับหน้าซอง)</li>
+                                </ul>
+                            </div>
+
+                            <!-- Diagram B: 8-Baht AR Tracking / EMS AR -->
+                            <div style="background: white; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px;">
+                                <div style="font-weight: bold; font-size: 0.82rem; color: #0369a1; margin-bottom: 6px;">🔖 ตอบรับแบบ Tracking (8 บาท) / EMS ตอบรับ (12 บาท)</div>
+                                <svg viewBox="0 0 320 145" style="width: 100%; height: auto; display: block; border-radius: 6px; background: #f1f5f9;">
+                                    <!-- Front & Back mini boxes -->
+                                    <rect x="12" y="14" width="138" height="116" rx="5" fill="#ffffff" stroke="#0284c7" stroke-width="1.5"/>
+                                    <text x="81" y="30" font-size="9" font-weight="bold" text-anchor="middle" fill="#0369a1">หน้าซอง (สิ่งของ)</text>
+                                    <rect x="24" y="42" width="114" height="32" rx="3" fill="#e0f2fe" stroke="#0284c7"/>
+                                    <text x="81" y="56" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#0369a1">เลขที่ 1 (ตัวซอง)</text>
+                                    <text x="81" y="68" font-size="8" font-family="monospace" text-anchor="middle" fill="#0f172a">RE 1234 5678 1 TH</text>
+                                    <text x="81" y="96" font-size="8" text-anchor="middle" fill="#475569">จ่าหน้าผู้รับชัดเจน</text>
+                                    <text x="81" y="109" font-size="8" text-anchor="middle" fill="#475569">+ รหัสไปรษณีย์</text>
+
+                                    <text x="160" y="75" font-size="14" font-weight="bold" text-anchor="middle" fill="#0284c7">⇄</text>
+
+                                    <rect x="170" y="14" width="138" height="116" rx="5" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"/>
+                                    <text x="239" y="30" font-size="9" font-weight="bold" text-anchor="middle" fill="#854d0e">ใบตอบรับ (หลังซอง)</text>
+                                    <rect x="182" y="42" width="114" height="32" rx="3" fill="#dbeafe" stroke="#2563eb"/>
+                                    <text x="239" y="56" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#1d4ed8">เลขที่ 2 (ใบตอบรับ)</text>
+                                    <text x="239" y="68" font-size="8" font-family="monospace" text-anchor="middle" fill="#0f172a">RE 1234 5679 5 TH</text>
+                                    <text x="239" y="96" font-size="8" text-anchor="middle" fill="#854d0e">ติดบาร์โค้ดเลขถัดไป</text>
+                                    <text x="239" y="109" font-size="8" text-anchor="middle" fill="#854d0e">เพื่อเช็คสถานะขากลับได้</text>
+                                </svg>
+                                <ul style="margin: 8px 0 0 16px; padding: 0; font-size: 0.76rem; color: #334155; line-height: 1.45;">
+                                    <li>ใช้ <b>เลขบาร์โค้ด 2 เลขคู่กัน</b> (เลขที่ 1 ติดหน้าซอง / เลขที่ 2 ติดใบตอบรับ)</li>
+                                    <li>ในแอป TPB เมื่อติ๊ก <b>AR</b> ระบบจะรันเลขข้ามทีละ <b>+2</b> ให้อัตโนมัติ</li>
+                                    <li>หากไม่ได้รับใบตอบรับคืน ยื่นขอสอบสวนได้ฟรี (<b>ข้อ ๑๗๖.๑, ๑๗๘</b>) ภายใน 6 เดือน (EMS 4 เดือน)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: EMS รับประกัน -->
+                    <div style="border: 1.5px solid #fecdd3; border-radius: 10px; padding: 14px; background: #fff1f2;">
+                        <h3 style="margin: 0 0 8px 0; color: #be123c; font-size: 1rem;">🛡️ 2. การปฏิบัติสำหรับ EMS รับประกัน / ไปรษณีย์รับประกัน — ข้อ ๒๕, ๔๙–๕๔, ๙๙–๑๐๐, ๑๘๒–๑๙๑</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; font-size: 0.78rem; color: #334155;">
+                            <div style="background: white; border: 1px solid #fecdd3; border-radius: 8px; padding: 10px;">
+                                <div style="font-weight: bold; color: #be123c; margin-bottom: 4px;">📦 การเตรียมและหุ้มห่อฝั่งลูกค้า (ข้อ ๔๙, ๕๒, ๕๔)</div>
+                                <ul style="margin: 0 0 0 16px; padding: 0; line-height: 1.5;">
+                                    <li><b>สิ่งของมีค่าต้องใช้บริการรับประกัน (ข้อ ๒๕):</b> เหรียญกษาปณ์, พันธบัตร, เอกสารสั่งจ่ายผู้ถือ, ทองคำ/เงิน, เพชรพลอย</li>
+                                    <li><b>ห้ามใช้ซองต้องห้าม (ข้อ ๕๒):</b> ซองที่เคยใช้ส่งแล้ว หรือซองที่มีร่องรอยเปิดออกและปิดผนึกใหม่</li>
+                                    <li><b>หุ้มห่อแข็งแรง (ข้อ ๔๙):</b> ปิดผนึกมิดชิดแน่นหนา ป้องกันการเปิดแกะระหว่างทาง</li>
+                                    <li><b>จ่าหน้าชัดเจน (ข้อ ๕๔):</b> ใช้หมึกไม่ลบเลือน ระบุชื่อ-ที่อยู่ผู้ส่งและผู้รับครบถ้วนพร้อมรหัสไปรษณีย์และเบอร์โทร</li>
+                                </ul>
+                            </div>
+                            <div style="background: white; border: 1px solid #fecdd3; border-radius: 8px; padding: 10px;">
+                                <div style="font-weight: bold; color: #be123c; margin-bottom: 4px;">💰 วงเงินรับประกันและการชดใช้ (ข้อ ๑๘๓.๓, ๑๘๔, ๑๙๑.๘)</div>
+                                <ul style="margin: 0 0 0 16px; padding: 0; line-height: 1.5;">
+                                    <li><b>แจ้งมูลค่าตามจริงเท่านั้น:</b> EMS รับประกันซื้อเพิ่มได้สูงสุด <b>50,000 บาท</b> (<b>ข้อ ๑๘๙, ๑๙๑.๘:</b> ห้ามขอประกันเกินราคาจริงโดยทุจริต มิฉะนั้นไม่ชดใช้และอาจถูกดำเนินคดี)</li>
+                                    <li><b>สูญหาย/เสียหายทั้งหมด (ข้อ ๑๘๓.๓.๑, ๑๘๔):</b> ชดใช้ตามวงเงินรับประกัน + คืนค่าไปรษณียากรและค่าบริการพิเศษ</li>
+                                    <li><b>เสียหายบางส่วน (ข้อ ๑๘๓.๓.๒, ๑๘๕):</b> ชดใช้ตามราคาประเมินไม่เกินวงเงินรับประกัน (ไม่คืนค่าส่ง)</li>
+                                    <li><b>ต้องทักท้วงขณะรับของ (ข้อ ๑๘๒)</b> และยื่นสอบสวน EMS ภายใน <b>4 เดือน</b> นับถัดจากวันฝากส่ง (<b>ข้อ ๑๗๙.๒</b>)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
             </div>
@@ -1423,7 +1524,7 @@
         <div style="color: #64748b; margin-top: 0.5rem;">กรุณารอสักครู่ (อาจใช้เวลา 1-5 วินาที สำหรับรายการจำนวนมาก)</div>
     </div>
 
-    <script src="src/qrious.min.js?v=8.5.0"></script>
-    <script src="src/main.js?v=8.5.0"></script>
+    <script src="src/qrious.min.js?v=8.6.0"></script>
+    <script src="src/main.js?v=8.6.0"></script>
 </body>
 </html>
