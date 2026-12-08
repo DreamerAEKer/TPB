@@ -7276,13 +7276,412 @@ if (downloadTemplateBtn) {
 
 const excelUploadBtn = document.getElementById('excel-upload-btn');
 if (excelUploadBtn) {
-    excelUploadBtn.onclick = parseAndImportExcelFile;
+    excelUploadBtn.onclick = openSmartImportFromFile;
 }
 
 const excelPasteImportBtn = document.getElementById('excel-paste-import-btn');
 if (excelPasteImportBtn) {
-    excelPasteImportBtn.onclick = parseAndImportPastedExcel;
+    excelPasteImportBtn.onclick = openSmartImportFromPaste;
 }
+
+// --- 🤖 SMART EXCEL / GOOGLE SHEET IMPORT ENGINE (v8.2.0) ---
+let smartImportState = { rows: [], source: 'file', hasHeader: true, colMap: [] };
+
+const SMART_FIELD_OPTIONS = [
+    { value: 'ignore',      label: '— ข้ามคอลัมน์นี้ —' },
+    { value: 'recipient',   label: '👤 ชื่อผู้รับ' },
+    { value: 'destination', label: '📮 รหัสไปรษณีย์ / ปลายทาง' },
+    { value: 'tracking',    label: '🔖 เลขที่พัสดุ (13 หลัก)' },
+    { value: 'weight',      label: '⚖️ น้ำหนัก (กรัม)' },
+    { value: 'fee',         label: '💰 ราคา / ค่าบริการ (บาท)' },
+    { value: 'service',     label: '📦 บริการ (EMS/ลงทะเบียน/...)' },
+    { value: 'remarks',     label: '📝 หมายเหตุ' },
+    { value: 'width',       label: '📐 กว้าง (ซม.)' },
+    { value: 'length',      label: '📐 ยาว (ซม.)' },
+    { value: 'height',      label: '📐 สูง (ซม.)' }
+];
+
+function detectSmartColumns(rows) {
+    if (!rows || rows.length === 0) return { hasHeader: false, colMap: [] };
+    const maxCols = Math.max(...rows.slice(0, 20).map(r => r.length));
+    const firstRow = rows[0] || [];
+
+    const headerRules = [
+        { field: 'service',     re: /บริการ|ประเภท|service|type/i },
+        { field: 'tracking',    re: /เลขที่|แทรค|บาร์โค้ด|tracking|barcode|item\s*no/i },
+        { field: 'destination', re: /รหัสไปรษณีย์|ไปรษณีย์|ปณ\.?|ปลายทาง|จังหวัด|zip|postal|postcode|dest/i },
+        { field: 'recipient',   re: /ชื่อ|ผู้รับ|นาม|ลูกค้า|name|recipient|customer/i },
+        { field: 'weight',      re: /น้ำหนัก|นน\.?|กรัม|weight|gram|kg/i },
+        { field: 'fee',         re: /ราคา|ค่าบริการ|ค่าส่ง|ยอดเงิน|บาท|price|fee|cost|amount/i },
+        { field: 'remarks',     re: /หมายเหตุ|บันทึก|note|remark|comment|ref/i },
+        { field: 'width',       re: /กว้าง|width/i },
+        { field: 'length',      re: /ยาว|length/i },
+        { field: 'height',      re: /สูง|height/i }
+    ];
+
+    let headerMatches = 0;
+    const colMap = new Array(maxCols).fill('ignore');
+    const usedFields = new Set();
+
+    // Pass 1: Match by Header Row text
+    for (let c = 0; c < maxCols; c++) {
+        const hText = (firstRow[c] || '').toString().trim();
+        if (!hText) continue;
+        for (const rule of headerRules) {
+            if (!usedFields.has(rule.field) && rule.re.test(hText)) {
+                colMap[c] = rule.field;
+                usedFields.add(rule.field);
+                headerMatches++;
+                break;
+            }
+        }
+    }
+
+    const hasHeader = headerMatches > 0;
+    const dataStart = hasHeader ? 1 : 0;
+    const sampleRows = rows.slice(dataStart, dataStart + 10);
+
+    // Pass 2: Content pattern heuristics for any unmapped columns
+    for (let c = 0; c < maxCols; c++) {
+        if (colMap[c] !== 'ignore') continue;
+        const vals = sampleRows.map(r => (r[c] || '').toString().trim()).filter(Boolean);
+        if (vals.length === 0) continue;
+
+        const isTracking = vals.some(v => /^[A-Z]{2}\s*\d{4}\s*\d{4,5}\s*[A-Z]{2}$/i.test(v));
+        const isZip      = vals.every(v => /\b[1-9]\d{4}\b/.test(v) && v.length <= 25);
+        const isService  = vals.every(v => /^(EMS|REG|ECO|ECO-POST|PARCEL|ลงทะเบียน|พัสดุ|ธรรมดา|อื่นๆ)/i.test(v));
+        const isNumeric  = vals.every(v => /^\d+(\.\d+)?$/.test(v.replace(/,/g, '')));
+
+        if (isTracking && !usedFields.has('tracking')) {
+            colMap[c] = 'tracking'; usedFields.add('tracking');
+        } else if (isService && !usedFields.has('service')) {
+            colMap[c] = 'service'; usedFields.add('service');
+        } else if (isZip && !usedFields.has('destination')) {
+            colMap[c] = 'destination'; usedFields.add('destination');
+        } else if (isNumeric && !usedFields.has('weight')) {
+            colMap[c] = 'weight'; usedFields.add('weight');
+        } else if (!isNumeric && !usedFields.has('recipient')) {
+            colMap[c] = 'recipient'; usedFields.add('recipient');
+        }
+    }
+
+    return { hasHeader, colMap };
+}
+
+function renderSmartImportPreview() {
+    const table = document.getElementById('smart-import-preview-table');
+    const countEl = document.getElementById('smart-import-row-count');
+    const hasHeaderChk = document.getElementById('smart-import-has-header');
+    if (!table) return;
+
+    const { rows, colMap } = smartImportState;
+    const hasHeader = hasHeaderChk ? hasHeaderChk.checked : smartImportState.hasHeader;
+    const maxCols = colMap.length;
+    const dataRows = hasHeader ? rows.slice(1) : rows;
+    const nonEmptyCount = dataRows.filter(r => r && r.some(c => (c || '').toString().trim() !== '')).length;
+
+    if (countEl) countEl.textContent = `พบข้อมูลพร้อมนำเข้า ${nonEmptyCount.toLocaleString()} รายการ`;
+
+    const colLetters = (idx) => String.fromCharCode(65 + (idx % 26));
+    let theadHtml = '<thead style="background: #f8fafc; position: sticky; top: 0;"><tr>';
+    for (let c = 0; c < maxCols; c++) {
+        const hLabel = hasHeader && rows[0] && rows[0][c] ? rows[0][c].toString().trim() : `คอลัมน์ ${colLetters(c)}`;
+        const optsHtml = SMART_FIELD_OPTIONS.map(o => `<option value="${o.value}" ${colMap[c] === o.value ? 'selected' : ''}>${o.label}</option>`).join('');
+        const isMapped = colMap[c] !== 'ignore';
+        theadHtml += `
+            <th style="padding: 8px; border-bottom: 2px solid #e2e8f0; border-right: 1px solid #e2e8f0; min-width: 145px; vertical-align: top; background: ${isMapped ? '#f0fdf4' : '#f8fafc'};">
+                <div style="font-size: 0.72rem; color: #64748b; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;" title="${hLabel}">
+                    ${colLetters(c)}: <b>${hLabel}</b>
+                </div>
+                <select class="smart-col-map" data-col="${c}" style="width: 100%; padding: 4px 6px; font-size: 0.76rem; border: 1.5px solid ${isMapped ? '#16a34a' : '#cbd5e1'}; border-radius: 6px; background: white; font-weight: ${isMapped ? 'bold' : 'normal'}; color: ${isMapped ? '#15803d' : '#475569'};">
+                    ${optsHtml}
+                </select>
+            </th>
+        `;
+    }
+    theadHtml += '</tr></thead>';
+
+    let tbodyHtml = '<tbody>';
+    const previewRows = dataRows.slice(0, 6);
+    previewRows.forEach((r, rIdx) => {
+        tbodyHtml += `<tr style="border-bottom: 1px solid #f1f5f9; background: ${rIdx % 2 === 0 ? 'white' : '#fafafa'};">`;
+        for (let c = 0; c < maxCols; c++) {
+            const val = (r && r[c] !== undefined) ? r[c].toString().trim() : '';
+            tbodyHtml += `<td style="padding: 6px 8px; border-right: 1px solid #f1f5f9; color: ${colMap[c] !== 'ignore' ? '#0f172a' : '#94a3b8'}; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis;">${val || '<span style="color:#cbd5e1;">-</span>'}</td>`;
+        }
+        tbodyHtml += '</tr>';
+    });
+    if (dataRows.length > 6) {
+        tbodyHtml += `<tr><td colspan="${maxCols}" style="text-align: center; padding: 6px; font-size: 0.75rem; color: #64748b; background: #f8fafc;">... และอีก ${(dataRows.length - 6).toLocaleString()} รายการ ...</td></tr>`;
+    }
+    tbodyHtml += '</tbody>';
+
+    table.innerHTML = theadHtml + tbodyHtml;
+
+    table.querySelectorAll('.smart-col-map').forEach(sel => {
+        sel.onchange = () => {
+            const colIdx = parseInt(sel.dataset.col, 10);
+            smartImportState.colMap[colIdx] = sel.value;
+            renderSmartImportPreview();
+        };
+    });
+}
+
+function openSmartImportModal(rows, source) {
+    if (!rows || rows.length === 0) {
+        alert('❌ ไม่พบข้อมูลสำหรับนำเข้าครับ');
+        return;
+    }
+    const { hasHeader, colMap } = detectSmartColumns(rows);
+    smartImportState = { rows, source, hasHeader, colMap };
+
+    const hasHeaderChk = document.getElementById('smart-import-has-header');
+    if (hasHeaderChk) {
+        hasHeaderChk.checked = hasHeader;
+        hasHeaderChk.onchange = () => {
+            smartImportState.hasHeader = hasHeaderChk.checked;
+            renderSmartImportPreview();
+        };
+    }
+
+    renderSmartImportPreview();
+    const modal = document.getElementById('smart-import-modal');
+    if (modal) modal.style.display = 'flex';
+}
+
+async function openSmartImportFromFile() {
+    const fileInput = document.getElementById('excel-file-input');
+    const file = fileInput ? fileInput.files[0] : null;
+    if (!file) {
+        alert('⚠️ กรุณาเลือกไฟล์ Excel หรือ CSV ก่อนเริ่มนำเข้าครับ');
+        return;
+    }
+    try {
+        let rows = [];
+        if (file.name.toLowerCase().endsWith('.csv')) {
+            const text = await file.text();
+            rows = text.split(/\r?\n/).filter(l => l.trim()).map(line =>
+                line.split(',').map(c => c.replace(/^["']|["']$/g, '').trim())
+            );
+        } else {
+            const XLSX = await loadSheetJS();
+            const data = await file.arrayBuffer();
+            const workbook = XLSX.read(data, { type: 'array' });
+            const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+            rows = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        }
+        rows = rows.filter(r => r && r.some(c => (c !== undefined && c !== null && c.toString().trim() !== '')));
+        openSmartImportModal(rows, 'file');
+    } catch (err) {
+        console.error(err);
+        alert('❌ ไม่สามารถอ่านไฟล์ได้ กรุณาตรวจสอบไฟล์ Excel / CSV ครับ');
+    }
+}
+
+function openSmartImportFromPaste() {
+    const pasteInput = document.getElementById('excel-paste-input');
+    const text = pasteInput ? pasteInput.value.trim() : '';
+    if (!text) {
+        alert('⚠️ กรุณาวางข้อมูลที่คัดลอกมาจาก Excel หรือ Google Sheets ก่อนครับ');
+        return;
+    }
+    const rows = text.split(/\r?\n/)
+        .map(line => line.split('\t').map(c => c.trim()))
+        .filter(r => r.some(c => c !== ''));
+    openSmartImportModal(rows, 'paste');
+}
+
+async function executeSmartImport() {
+    const { rows, source, colMap } = smartImportState;
+    const hasHeaderChk = document.getElementById('smart-import-has-header');
+    const hasHeader = hasHeaderChk ? hasHeaderChk.checked : smartImportState.hasHeader;
+    const dataRows = hasHeader ? rows.slice(1) : rows;
+
+    const modal = document.getElementById('smart-import-modal');
+    if (modal) modal.style.display = 'none';
+    if (loadingOverlay) loadingOverlay.style.display = 'flex';
+
+    await new Promise(r => setTimeout(r, 40));
+
+    try {
+        const isSpecialTab = currentServiceTab === 'EMS_SPECIAL';
+        const activeServiceType = isSpecialTab ? 'EMS' : currentServiceTab;
+        const startD = (bulkToggle.checked ? num8StartInput.value : digitsInput.value).trim();
+        let currentNum = parseInt(startD, 10);
+        if (isNaN(currentNum)) currentNum = 10000001;
+
+        const formatParsedTracking = (raw) => {
+            if (!raw) return '';
+            raw = raw.replace(/\s+/g, '').toUpperCase();
+            const match = raw.match(/^([A-Z]{2})(\d{8})(\d)([A-Z]{2})$/);
+            if (match) return formatTrackingNumber(match[1], match[2], match[3]);
+            const simpleMatch = raw.match(/^([A-Z]{2})(\d{8})([A-Z]{2})$/);
+            if (simpleMatch) return formatTrackingNumber(simpleMatch[1], simpleMatch[2], calculateCheckDigit(simpleMatch[2]));
+            return raw;
+        };
+
+        let importedCount = 0;
+        let skippedCount = 0;
+
+        for (const row of dataRows) {
+            if (!row || !row.some(c => (c !== undefined && c !== null && c.toString().trim() !== ''))) continue;
+
+            const getVal = (field) => {
+                const idx = colMap.indexOf(field);
+                return (idx !== -1 && row[idx] !== undefined && row[idx] !== null) ? row[idx].toString().trim() : '';
+            };
+
+            const rawSvc      = getVal('service').toUpperCase();
+            const recipient   = getVal('recipient');
+            const rawZip      = getVal('destination');
+            const rawTracking = getVal('tracking').toUpperCase();
+            const rawWeight   = parseFloat(getVal('weight').replace(/,/g, '')) || 0;
+            const rawFee      = parseFloat(getVal('fee').replace(/,/g, '')) || 0;
+            const remarks     = getVal('remarks');
+            const dimW        = parseFloat(getVal('width')) || 0;
+            const dimL        = parseFloat(getVal('length')) || 0;
+            const dimH        = parseFloat(getVal('height')) || 0;
+
+            if (!recipient && !rawZip && !rawTracking) {
+                skippedCount++;
+                continue;
+            }
+
+            let targetServiceType = activeServiceType;
+            if (rawSvc) {
+                if (rawSvc.includes('EMS')) targetServiceType = 'EMS';
+                else if (rawSvc.includes('ลงทะเบียน') || rawSvc === 'REG') targetServiceType = 'REG';
+                else if (rawSvc.includes('ECO')) targetServiceType = 'ECO';
+                else if (rawSvc.includes('พัสดุ') || rawSvc === 'PARCEL') targetServiceType = 'PARCEL';
+                else if (rawSvc.includes('อื่น') || rawSvc === 'CUSTOM') targetServiceType = 'CUSTOM';
+            }
+
+            let trackingFormatted = '';
+            if (rawTracking) {
+                const cleanTrk = rawTracking.replace(/[^A-Z0-9]/g, '');
+                if (cleanTrk.length >= 5) {
+                    trackingFormatted = formatParsedTracking(cleanTrk);
+                    if (!rawSvc) {
+                        const pfx = cleanTrk.substring(0, 2);
+                        if (pfx.startsWith('E')) targetServiceType = 'EMS';
+                        else if (pfx.startsWith('R')) targetServiceType = 'REG';
+                        else if (pfx.startsWith('D')) targetServiceType = 'ECO';
+                        else if (pfx.startsWith('P')) targetServiceType = 'PARCEL';
+                    }
+                }
+            }
+
+            if (!trackingFormatted) {
+                let servicePrefix = 'EX';
+                if (targetServiceType === 'REG') servicePrefix = 'RE';
+                else if (targetServiceType === 'ECO') servicePrefix = 'DX';
+                else if (targetServiceType === 'PARCEL') servicePrefix = 'PD';
+
+                if (targetServiceType === activeServiceType) {
+                    const sidebarPrefix = prefixInput.value.trim().toUpperCase();
+                    if (sidebarPrefix) servicePrefix = sidebarPrefix;
+                } else {
+                    const defaults = settings.defaultPrefixes || {};
+                    if (defaults[targetServiceType] && defaults[targetServiceType][0]) {
+                        servicePrefix = defaults[targetServiceType][0];
+                    }
+                }
+                const step = ((targetServiceType === 'REG' && optArTracking.checked) || (targetServiceType === 'EMS' && optAR.checked)) ? 2 : 1;
+                const nextAvail = await generateAndCheckTrackingNumber(servicePrefix, currentNum.toString().padStart(8, '0'));
+                trackingFormatted = nextAvail.trackingFormatted;
+                currentNum = parseInt(nextAvail.d, 10) + step;
+            }
+
+            const normZip = normalizeDestinationText(rawZip);
+            const zipMatch = normZip.match(/\d{5}/);
+            const extractedZip = zipMatch ? zipMatch[0] : '';
+            const isAlwaysRemote = !!REMOTE_AREAS[extractedZip] && !PARTIAL_REMOTE_ZIPS.includes(extractedZip);
+
+            let calcWeight = rawWeight;
+            let useVolWeight = false;
+            let dimensions = null;
+            if (dimW > 0 && dimL > 0 && dimH > 0) {
+                dimensions = { w: dimW, l: dimL, h: dimH };
+                const volWeight = Math.ceil((dimW * dimL * dimH) / 6);
+                if (volWeight > rawWeight) {
+                    useVolWeight = true;
+                    calcWeight = volWeight;
+                }
+            }
+
+            const s = {
+                serviceType: targetServiceType,
+                trackingFormatted,
+                recipient,
+                destination: normZip,
+                weight: calcWeight > 0 ? calcWeight : '',
+                fee: rawFee > 0 ? rawFee : '',
+                remarks: remarks || '',
+                isIsland: false,
+                options: {
+                    ar: false,
+                    arTracking: false,
+                    insurance: false,
+                    insuranceValue: 0,
+                    isRemote: isAlwaysRemote,
+                    isSpecialEms: isSpecialTab && targetServiceType === 'EMS'
+                }
+            };
+
+            if (dimensions) {
+                s.options.dimensions = dimensions;
+                s.options.useVolWeight = useVolWeight;
+            }
+
+            // Auto-calculate fee if file didn't provide an explicit price
+            if (!rawFee && calcWeight > 0 && targetServiceType !== 'CUSTOM') {
+                let base = calculateBaseFee(targetServiceType, calcWeight, s.options);
+                if (settings.fuelSurcharge && (targetServiceType === 'EMS' || targetServiceType === 'ECO')) {
+                    base += 3;
+                }
+                s.fee = base;
+            }
+
+            shipments.push(s);
+            importedCount++;
+        }
+
+        const nextAvailNum = await generateAndCheckTrackingNumber(prefixInput.value.trim().toUpperCase(), currentNum.toString().padStart(8, '0'));
+        digitsInput.value = nextAvailNum.d;
+        num8StartInput.value = nextAvailNum.d;
+
+        await updateHistory();
+        updatePreview();
+        renderShipments();
+        updateSummary();
+        updateMeterStatus();
+        renderStats();
+
+        if (source === 'file') {
+            const fileInput = document.getElementById('excel-file-input');
+            if (fileInput) fileInput.value = '';
+        } else {
+            const pasteInput = document.getElementById('excel-paste-input');
+            if (pasteInput) pasteInput.value = '';
+        }
+
+        let msg = `🎉 นำเข้าข้อมูลอัจฉริยะสำเร็จ ${importedCount} รายการ!`;
+        if (skippedCount > 0) msg += `\n(ข้ามรายการว่าง ${skippedCount} รายการ)`;
+        alert(msg);
+    } catch (err) {
+        console.error(err);
+        alert('❌ เกิดข้อผิดพลาดระหว่างนำเข้าข้อมูล กรุณาลองใหม่อีกครั้งครับ');
+    } finally {
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+    }
+}
+
+const closeSmartImportModalBtn = document.getElementById('close-smart-import-modal');
+const cancelSmartImportBtn = document.getElementById('cancel-smart-import-btn');
+const confirmSmartImportBtn = document.getElementById('confirm-smart-import-btn');
+if (closeSmartImportModalBtn) closeSmartImportModalBtn.onclick = () => { document.getElementById('smart-import-modal').style.display = 'none'; };
+if (cancelSmartImportBtn) cancelSmartImportBtn.onclick = () => { document.getElementById('smart-import-modal').style.display = 'none'; };
+if (confirmSmartImportBtn) confirmSmartImportBtn.onclick = executeSmartImport;
 
 const excelFileDropzone = document.getElementById('excel-file-dropzone');
 const excelFileInput = document.getElementById('excel-file-input');
