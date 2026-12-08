@@ -1,7 +1,7 @@
 {
   "name": "thai-post-manifest",
   "private": true,
-  "version": "8.6.1",
+  "version": "8.6.2",
   "description": "Thai Post Manifest Web Application",
   "type": "module",
   "scripts": {

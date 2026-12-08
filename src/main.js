@@ -3792,7 +3792,7 @@ window.toggleAllService = (type) => {
         }
     }
 
-    // Auto re-number tracking numbers when toggling AR (EMS) or AR-Track (REG) for all items
+    // Strictly enforce tracking number step (+2 for AR 12/8 baht, +1 when off) so AR & tracking never desync
     const needsStepRerun = (type === 'ar' && currentServiceTab === 'EMS') || (type === 'ar-track' && currentServiceTab === 'REG');
     if (needsStepRerun && currentItems.length > 1) {
         const firstParsed = parseTracking(currentItems[0].trackingFormatted);
@@ -3801,21 +3801,16 @@ window.toggleAllService = (type) => {
             const allOff = currentItems.every(s => type === 'ar' ? !s.options?.ar : !s.options?.arTracking);
             if (allOn || allOff) {
                 const newStep = allOn ? 2 : 1;
-                const msg = allOn
-                    ? `รันเลขที่สิ่งของใหม่แบบเว้นคู่ (+2) สำหรับตอบรับทั้งหมดเลยไหม?`
-                    : `รันเลขที่สิ่งของใหม่แบบเรียงปกติ (+1) ทั้งหมดเลยไหม?`;
-                if (confirm(msg)) {
-                    let cur = firstParsed.num;
-                    currentItems.forEach((s) => {
-                        const dStr = cur.toString().padStart(8, '0');
-                        const cd = calculateCheckDigit(dStr);
-                        s.trackingFormatted = formatTrackingNumber(firstParsed.prefix, dStr, cd);
-                        cur += newStep;
-                    });
-                    const nextStr = cur.toString().padStart(8, '0');
-                    if (digitsInput) digitsInput.value = nextStr;
-                    if (num8StartInput) num8StartInput.value = nextStr;
-                }
+                let cur = firstParsed.num;
+                currentItems.forEach((s) => {
+                    const dStr = cur.toString().padStart(8, '0');
+                    const cd = calculateCheckDigit(dStr);
+                    s.trackingFormatted = formatTrackingNumber(firstParsed.prefix, dStr, cd);
+                    cur += newStep;
+                });
+                const nextStr = cur.toString().padStart(8, '0');
+                if (digitsInput) digitsInput.value = nextStr;
+                if (num8StartInput) num8StartInput.value = nextStr;
             }
         }
     }
