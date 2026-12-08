@@ -1766,6 +1766,40 @@ async function computeCarryForwardForCurrentBatch(currentItems, excludeArchiveId
     return { broughtForward, currentDeposit, carriedForward, totalCount: currentItems.length };
 }
 
+function formatAccountingAmount(val) {
+    const num = parseFloat(val) || 0;
+    const hasDecimals = Math.abs(num - Math.round(num)) > 0.0001;
+    return num.toLocaleString('th-TH', hasDecimals
+        ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        : { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    );
+}
+
+function renderCarryForwardAccountingBox(cfInfo, { showCount = true } = {}) {
+    if (!cfInfo) return '';
+    return `
+        <div style="margin-top: 8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; page-break-inside: avoid;">
+            <div style="font-size: 9.5pt; color: #334155; font-weight: 600;">
+                ${showCount ? `จำนวนรวมชุดนี้: ${(cfInfo.totalCount || 0).toLocaleString()} ชิ้น` : ''}
+            </div>
+            <table style="border-collapse: collapse; font-size: 9pt; color: #1e293b; border: 1px solid #cbd5e1; background: #fafafa; min-width: 245px;">
+                <tr>
+                    <td style="padding: 3px 10px; color: #475569; border-bottom: 1px solid #e2e8f0; text-align: left;">ยอดยกมา</td>
+                    <td style="padding: 3px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; border-bottom: 1px solid #e2e8f0; white-space: nowrap;">${formatAccountingAmount(cfInfo.broughtForward)} บาท</td>
+                </tr>
+                <tr>
+                    <td style="padding: 3px 10px; color: #475569; border-bottom: 1px solid #cbd5e1; text-align: left;">ฝากส่งครั้งนี้</td>
+                    <td style="padding: 3px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; border-bottom: 1px solid #cbd5e1; white-space: nowrap;">${formatAccountingAmount(cfInfo.currentDeposit)} บาท</td>
+                </tr>
+                <tr style="background: #f1f5f9;">
+                    <td style="padding: 4px 10px; font-weight: 700; color: #0f172a; text-align: left;">ยอดรวมยกไป</td>
+                    <td style="padding: 4px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: #0f172a; border-bottom: 3px double #0f172a; white-space: nowrap;">${formatAccountingAmount(cfInfo.carriedForward)} บาท</td>
+                </tr>
+            </table>
+        </div>
+    `;
+}
+
 function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryForwardInfo = null) {
     const ITEMS_PER_PAGE = parseInt(settings.itemsPerPage, 10) || 25;
     const rowStyleMap = {
@@ -1932,16 +1966,12 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
                         </tbody>
                     </table>
                 </div>
-                ${(settings.showCarryForward && carryForwardInfo && p === 0) ? `
-                <div style="margin-top: 8px; margin-bottom: 4px; padding: 6px 12px; border: 1px solid #94a3b8; border-radius: 4px; background: #fafafa; font-size: 10pt; display: flex; justify-content: space-between; align-items: center; page-break-inside: avoid;">
-                    <div style="font-weight: bold; color: #1e293b;">จำนวนรวมชุดนี้: ${carryForwardInfo.totalCount} ชิ้น</div>
-                    <div style="display: flex; gap: 18px;">
-                        <div>ยกมา: <b style="border-bottom: 1px dotted #000; padding: 0 6px;">${carryForwardInfo.broughtForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
-                        <div>ฝากส่งครั้งนี้: <b style="border-bottom: 1px dotted #000; padding: 0 6px;">${carryForwardInfo.currentDeposit.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
-                        <div>รวม/ยกไป: <b style="border-bottom: 3px double #000; padding: 0 6px;">${carryForwardInfo.carriedForward.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 2})}</b> บาท</div>
-                    </div>
-                </div>
-                ` : ''}
+                ${(() => {
+                    if (!settings.showCarryForward || !carryForwardInfo) return '';
+                    const cfPos = settings.carryForwardPosition || 'summary';
+                    const shouldShowOnThisPage = (cfPos === 'first' && p === 0) || (cfPos === 'last' && p === totalPages - 1);
+                    return shouldShowOnThisPage ? renderCarryForwardAccountingBox(carryForwardInfo, { showCount: true }) : '';
+                })()}
                 <div style="display: flex; justify-content: space-between; margin-top: 15px; font-size: 9pt; page-break-inside: avoid;">
                     <div style="width: 32%; text-align: center; border: 1px solid #eee; padding: 4px; border-radius: 4px;">
                         <div style="font-weight: bold; margin-bottom: 28px;">รับผิดชอบฝากส่ง</div>
@@ -1970,7 +2000,7 @@ function generatePrintPages(itemsToPrint, titleSuffix = "", copies = 1, carryFor
 }
 
 
-function generateSummarySheet(items, titleSuffix, copies = 1) {
+function generateSummarySheet(items, titleSuffix, copies = 1, carryForwardInfo = null) {
     const volWeightItems = items.filter(s => s.options?.dimensions && (s.options.dimensions.w || s.options.dimensions.l || s.options.dimensions.h));
 
 
@@ -2469,6 +2499,7 @@ function generateSummarySheet(items, titleSuffix, copies = 1) {
                     </tbody>
                 </table>
             </div>
+            ${(settings.showCarryForward && carryForwardInfo) ? renderCarryForwardAccountingBox(carryForwardInfo, { showCount: false }) : ''}
             
             ${paymentType === 'เครื่องประทับไปรษณียากร' ? `
             <div style="margin-top: 18px; margin-bottom: 18px; font-size: 11.5pt; border: 1.5px dashed #bbb; padding: 12px 20px; border-radius: 8px; background: #fafafa; display: flex; justify-content: center; gap: 40px; align-items: center; width: fit-content; margin-left: auto; margin-right: auto; page-break-inside: avoid;">
@@ -3508,7 +3539,7 @@ dispatchBtn.onclick = async () => {
         // 1. ใบสรุป EMS
         const emsGroup = [...emsDomesticGroup, ...emsIntlGroup];
         if (emsGroup.length > 0) {
-            finalHtml += generateSummarySheet(emsGroup, "EMS", sumCopies);
+            finalHtml += generateSummarySheet(emsGroup, "EMS", sumCopies, cfInfo);
         }
 
         // 2. ใบนำส่ง EMS (ในประเทศ & ต่างประเทศ)
@@ -3521,7 +3552,7 @@ dispatchBtn.onclick = async () => {
 
         // 3. ใบสรุป ลงทะเบียน และอื่นๆ
         if (otherGroup.length > 0) {
-            finalHtml += generateSummarySheet(otherGroup, "ลงทะเบียน และอื่นๆ", sumCopies);
+            finalHtml += generateSummarySheet(otherGroup, "ลงทะเบียน และอื่นๆ", sumCopies, cfInfo);
         }
 
         // 4. ใบนำส่ง กลุ่มบริการอื่น ๆ (REG, ECO, PARCEL, CUSTOM)
@@ -4022,6 +4053,8 @@ function populateSettingsUI() {
     }
     if (cfFields) cfFields.style.display = settings.showCarryForward ? 'block' : 'none';
     if (cfInit) cfInit.value = settings.carryForwardInitial || 0;
+    const cfPosEl = document.getElementById('set-carry-forward-position');
+    if (cfPosEl) cfPosEl.value = settings.carryForwardPosition || 'summary';
     
     document.getElementById('set-special-ems-enabled').checked = settings.specialEmsEnabled || false;
     document.getElementById('set-special-ems-package').value = settings.specialEmsPackage || 'A12';
@@ -4640,6 +4673,8 @@ saveSettingsBtn.onclick = async () => {
     const cfInitSave = document.getElementById('set-carry-forward-initial');
     if (cfChkSave) settings.showCarryForward = cfChkSave.checked;
     if (cfInitSave) settings.carryForwardInitial = parseFloat(cfInitSave.value) || 0;
+    const cfPosSave = document.getElementById('set-carry-forward-position');
+    if (cfPosSave) settings.carryForwardPosition = cfPosSave.value || 'summary';
     
     settings.specialEmsEnabled = document.getElementById('set-special-ems-enabled').checked;
     settings.specialEmsPackage = document.getElementById('set-special-ems-package').value;
@@ -8762,7 +8797,7 @@ if (exportManifestExcelBtn) {
                 'cashThp', 'cashMemberName', 'creditLicense', 'creditThp', 'creditMemberName',
                 'meterLicense', 'meterNumber', 'fuelSurcharge', 'showSignatureNames',
                 'responsibleName', 'senderName', 'homeZip', 'excludeIslandEMS',
-                'excludeIslandEco', 'showCarryForward', 'carryForwardInitial', 'hideWeightServices'
+                'excludeIslandEco', 'showCarryForward', 'carryForwardInitial', 'carryForwardPosition', 'hideWeightServices'
             ];
             const payload = {};
             configKeys.forEach(k => {
