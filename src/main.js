@@ -5582,6 +5582,42 @@ async function renderArchiveView() {
     document.getElementById('monthly-other-fee').textContent = totalOtherFee.toLocaleString();
     document.getElementById('monthly-total-fee').textContent = (totalEmsFee + totalOtherFee).toLocaleString();
 
+    // Update Mini Dashboard KPI Cards (v8.12.0)
+    const kpiItems = totalEmsCount + totalOtherCount;
+    const kpiFee = totalEmsFee + totalOtherFee;
+    const kpiItemsEl = document.getElementById('kpi-month-items');
+    const kpiBatchesEl = document.getElementById('kpi-month-batches');
+    const kpiFeeEl = document.getElementById('kpi-month-fee');
+    const kpiAvgEl = document.getElementById('kpi-month-avg');
+    const kpiBarEms = document.getElementById('kpi-bar-ems');
+    const kpiBarOther = document.getElementById('kpi-bar-other');
+    const kpiLegend = document.getElementById('kpi-service-legend');
+    const kpiBackup = document.getElementById('kpi-backup-status');
+
+    if (kpiItemsEl) kpiItemsEl.textContent = kpiItems.toLocaleString();
+    if (kpiBatchesEl) kpiBatchesEl.textContent = `${filtered.length.toLocaleString()} รอบฝากส่ง (${days.length} วัน)`;
+    if (kpiFeeEl) kpiFeeEl.textContent = formatAccountingAmount(kpiFee);
+    if (kpiAvgEl) kpiAvgEl.textContent = kpiItems > 0 ? `เฉลี่ย ${formatAccountingAmount(Math.round(kpiFee / kpiItems))} บาท/ชิ้น` : 'ยังไม่มีรายการในเดือนนี้';
+
+    const emsPct = kpiItems > 0 ? Math.round((totalEmsCount / kpiItems) * 100) : 0;
+    const otherPct = kpiItems > 0 ? (100 - emsPct) : 0;
+    if (kpiBarEms) kpiBarEms.style.width = `${emsPct}%`;
+    if (kpiBarOther) kpiBarOther.style.width = `${otherPct}%`;
+    if (kpiLegend) kpiLegend.innerHTML = `<span>🔵 EMS ${emsPct}% (${totalEmsCount.toLocaleString()})</span><span>🟢 อื่นๆ ${otherPct}% (${totalOtherCount.toLocaleString()})</span>`;
+
+    if (kpiBackup) {
+        const lastBak = parseInt(localStorage.getItem('tpb_last_backup_ts') || '0', 10);
+        if (lastBak > 0) {
+            const diffDays = Math.floor((Date.now() - lastBak) / (1000 * 60 * 60 * 24));
+            const dateStr = new Date(lastBak).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+            kpiBackup.textContent = diffDays === 0 ? `✅ สำรองวันนี้ (${dateStr})` : (diffDays >= 7 ? `⚠️ ${diffDays} วันที่แล้ว (${dateStr})` : `✅ ${diffDays} วันที่แล้ว (${dateStr})`);
+            kpiBackup.style.color = diffDays >= 7 ? '#b45309' : '#065f46';
+        } else {
+            kpiBackup.textContent = '⚠️ ยังไม่เคยสำรองข้อมูล';
+            kpiBackup.style.color = '#b45309';
+        }
+    }
+
     renderDailyComparisonStrip(days, dayGroups);
 }
 
